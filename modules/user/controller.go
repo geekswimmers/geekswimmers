@@ -17,15 +17,12 @@ import (
 	"log"
 	"math/big"
 	"net/http"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type Controller struct {
@@ -34,7 +31,6 @@ type Controller struct {
 }
 
 func (uc *Controller) SignUpView(res http.ResponseWriter, req *http.Request) {
-	reCaptchaSiteKey := config.GetConfiguration().GetString(config.RecaptchaSiteKey)
 	googleClientID := config.GetConfiguration().GetString(config.GoogleClientID)
 	sessionData := storage.NewSessionData(req)
 
@@ -43,12 +39,15 @@ func (uc *Controller) SignUpView(res http.ResponseWriter, req *http.Request) {
 		log.Printf("Error loading jurisdictions: %v", err)
 	}
 
+	// The email, first name and last name come from the Google account verified in GoogleSignIn.
 	data := &signUpData{
 		SessionData:      sessionData,
 		BaseTemplateData: uc.BaseTemplateData,
 		Jurisdictions:    jurisdictions,
-		ReCaptchaSiteKey: reCaptchaSiteKey,
 		GoogleClientID:   googleClientID,
+		Email:            storage.GetSessionEntryValue(req, "profile", "signupEmail"),
+		FirstName:        storage.GetSessionEntryValue(req, "profile", "signupFirstName"),
+		LastName:         storage.GetSessionEntryValue(req, "profile", "signupLastName"),
 	}
 
 	data.PrivacyPolicy, err = content.LoadMarkdownContent(fmt.Sprintf("web/content/%s", "privacy-policy.md"))
@@ -66,7 +65,7 @@ func (uc *Controller) SignUpView(res http.ResponseWriter, req *http.Request) {
 		data.FirstUserAccount = true
 	}
 
-	html := utils.GetTemplateWithFunctions("base", "signup", template.FuncMap{"markdown": utils.MarkdownToHTML})
+	html := utils.GetTemplateWithFunctions("base", "signup", template.FuncMap{"markdown": utils.MarkdownToHTML, "html": utils.ToHTML})
 	err = html.Execute(res, data)
 	if err != nil {
 		log.Print(err)
@@ -79,8 +78,14 @@ func (uc *Controller) SignUp(res http.ResponseWriter, req *http.Request) {
 		log.Print(err)
 	}
 
+	// Only a Google account verified in GoogleSignIn can sign up.
+	email := storage.GetSessionEntryValue(req, "profile", "signupEmail")
+	if email == "" {
+		http.Redirect(res, req, "/signup/", http.StatusSeeOther)
+		return
+	}
+
 	sessionData := storage.NewSessionData(req)
-	var html *template.Template
 
 	jurisdiction, err := strconv.ParseInt(req.PostForm.Get("jurisdiction"), 10, 64)
 	if err != nil {
@@ -95,7 +100,8 @@ func (uc *Controller) SignUp(res http.ResponseWriter, req *http.Request) {
 	data := &signUpData{
 		SessionData:       sessionData,
 		BaseTemplateData:  uc.BaseTemplateData,
-		Email:             strings.ToLower(strings.TrimSpace(req.PostForm.Get("email"))),
+		GoogleClientID:    config.GetConfiguration().GetString(config.GoogleClientID),
+		Email:             email,
 		FirstName:         strings.TrimSpace(req.PostForm.Get("firstName")),
 		LastName:          strings.TrimSpace(req.PostForm.Get("lastName")),
 		Role:              req.PostForm.Get("role"),
@@ -108,55 +114,25 @@ func (uc *Controller) SignUp(res http.ResponseWriter, req *http.Request) {
 
 	if !data.UserAccountExists {
 		data.Role = RoleAdmin
+		data.FirstUserAccount = true
 	}
 
 	data.ExistingUserAccount = FindUserAccountByEmail(data.Email, uc.DB)
 
 	// Back to the signup page in case of error.
 	if !data.valid() {
-		jurisdictions, err := swimming.FindJurisdictionsByLevel(swimming.JurisdictionLevelRegion, uc.DB)
-		if err != nil {
-			log.Printf("Error loading jurisdictions: %v", err)
-		}
-		data.Jurisdictions = jurisdictions
-
-		html = utils.GetTemplateWithFunctions("base", "signup", template.FuncMap{"html": utils.ToHTML})
-		log.Printf("Back to signup page with errors.")
-		data.ReCaptchaSiteKey = config.GetConfiguration().GetString(config.RecaptchaSiteKey)
-		err = html.Execute(res, data)
-		if err != nil {
-			log.Print(err)
-		}
+		uc.renderSignUpError(res, data, "")
 		return
 	}
 
 	userAccount := data.createUserAccount()
 
-	reCaptcha := req.PostForm.Get("g-recaptcha-response")
-	var reCaptchaScore float32
-	if reCaptcha != "" {
-		reCaptchaScore = getReCaptchaScore(reCaptcha)
-	} else {
-		reCaptchaScore = -1 // ReCaptcha not used
-	}
-	confirmation := uuid.New().String()
-	userAccount.Confirmation = &confirmation
-	userAccount.HumanScore = reCaptchaScore
-
-	// Creates a new user even before checking if the reCaptchaScore is high.
-	// It helps to prevent new registrations with the same email address.
 	userAccount.ID, err = InsertUserAccount(userAccount, uc.DB)
 	if err != nil {
 		log.Printf("Error saving the user: %v", err)
-		html = utils.GetTemplate("base", "signup")
-		data.Error = `Due to an internal error, it was not possible to create
+		uc.renderSignUpError(res, data, `Due to an internal error, it was not possible to create
 			your account at this moment. Please, trying again later.
-			Thank you for your undestanding.`
-		data.ReCaptchaSiteKey = config.GetConfiguration().GetString(config.RecaptchaSiteKey)
-		err = html.Execute(res, data)
-		if err != nil {
-			log.Print(err)
-		}
+			Thank you for your undestanding.`)
 		return
 	}
 
@@ -166,91 +142,41 @@ func (uc *Controller) SignUp(res http.ResponseWriter, req *http.Request) {
 		_, err = saveSwimmer(swimmer, uc.DB)
 		if err != nil {
 			log.Printf("Error saving the swimmer during signup: %v", err)
-			html = utils.GetTemplate("base", "signup")
-			data.Error = `Due to an internal error, it was not possible to create
+			uc.renderSignUpError(res, data, `Due to an internal error, it was not possible to create
 				your account at this moment. Please, trying again later.
-				Thank you for your undestanding.`
-			data.ReCaptchaSiteKey = config.GetConfiguration().GetString(config.RecaptchaSiteKey)
-			err = html.Execute(res, data)
-			if err != nil {
-				log.Print(err)
-			}
+				Thank you for your undestanding.`)
 			return
 		}
 	}
 
-	http.Redirect(res, req, "/auth/confirm/"+confirmation, http.StatusSeeOther)
+	for _, key := range []string{"signupEmail", "signupFirstName", "signupLastName"} {
+		if err := storage.RemoveSessionEntry(res, req, "profile", key); err != nil {
+			log.Printf("Error removing session entry: %v", err)
+		}
+	}
+
+	uc.signIn(userAccount, res, req)
 }
 
-func (uc *Controller) ChangePasswordView(res http.ResponseWriter, req *http.Request) {
-	confirmation := req.URL.Query().Get(":confirmation")
-	userAccount := FindUserAccountByConfirmation(confirmation, "", uc.DB)
-
-	if userAccount != nil {
-		sessionData := storage.NewSessionData(req)
-		html := utils.GetTemplate("base", "password")
-		err := html.Execute(res, &passwordViewData{
-			SessionData:      sessionData,
-			BaseTemplateData: uc.BaseTemplateData,
-			Email:            userAccount.Email,
-			Confirmation:     confirmation,
-		})
-		if err != nil {
-			log.Print(err)
-		}
-	} else {
-		http.Redirect(res, req, "/", http.StatusSeeOther)
-	}
-}
-
-func (uc *Controller) SetNewPassword(res http.ResponseWriter, req *http.Request) {
-	err := req.ParseForm()
+func (uc *Controller) renderSignUpError(res http.ResponseWriter, data *signUpData, message string) {
+	jurisdictions, err := swimming.FindJurisdictionsByLevel(swimming.JurisdictionLevelRegion, uc.DB)
 	if err != nil {
+		log.Printf("Error loading jurisdictions: %v", err)
+	}
+	data.Jurisdictions = jurisdictions
+
+	if message != "" {
+		data.Error = message
+	}
+
+	html := utils.GetTemplateWithFunctions("base", "signup", template.FuncMap{"markdown": utils.MarkdownToHTML, "html": utils.ToHTML})
+	log.Printf("Back to signup page with errors.")
+	if err := html.Execute(res, data); err != nil {
 		log.Print(err)
 	}
-
-	email := strings.ToLower(req.PostForm.Get("email"))
-	confirmation := req.PostForm.Get("confirmation")
-
-	userAccount := FindUserAccountByConfirmation(confirmation, email, uc.DB)
-
-	if userAccount == nil {
-		html := utils.GetTemplate("base", "password")
-
-		sessionData := storage.NewSessionData(req)
-		err = html.Execute(res, &setNewPasswordData{
-			SessionData:      sessionData,
-			BaseTemplateData: uc.BaseTemplateData,
-			Email:            email,
-			Confirmation:     confirmation,
-			Error:            "Error setting a new password. User confirmation not found.",
-		})
-		if err != nil {
-			log.Print(err)
-		}
-		return
-	}
-
-	password := req.PostForm.Get("password")
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), 12)
-	if err != nil {
-		log.Print(err)
-	}
-	userAccount.Password = hashedPassword
-	userAccount.Confirmation = &confirmation
-
-	err = setUserAccountNewPassword(userAccount, uc.DB)
-	if err != nil {
-		log.Print(err)
-	}
-
-	http.Redirect(res, req, "/auth/signin/", http.StatusSeeOther)
 }
 
 func (uc *Controller) SignInView(res http.ResponseWriter, req *http.Request) {
-	reCaptchaSiteKey := config.GetConfiguration().GetString(config.RecaptchaSiteKey)
-	googleClientID := config.GetConfiguration().GetString(config.GoogleClientID)
-
 	if !userAccountExists(uc.DB) {
 		http.Redirect(res, req, "/signup/", http.StatusSeeOther)
 		return
@@ -260,8 +186,7 @@ func (uc *Controller) SignInView(res http.ResponseWriter, req *http.Request) {
 
 	err := html.Execute(res, &signInData{
 		BaseTemplateData: uc.BaseTemplateData,
-		ReCaptchaSiteKey: reCaptchaSiteKey,
-		GoogleClientID:   googleClientID,
+		GoogleClientID:   config.GetConfiguration().GetString(config.GoogleClientID),
 		SessionData:      storage.NewSessionData(req),
 	})
 	if err != nil {
@@ -269,110 +194,32 @@ func (uc *Controller) SignInView(res http.ResponseWriter, req *http.Request) {
 	}
 }
 
-func (uc *Controller) SignIn(res http.ResponseWriter, req *http.Request) {
-	err := req.ParseForm()
-	if err != nil {
-		log.Print(err)
-	}
-
-	email := strings.TrimSpace(req.PostForm.Get("identifier"))
-	password := req.PostForm.Get("password")
-
-	reCaptcha := req.PostForm.Get("g-recaptcha-response")
-	var reCaptchaScore float32
-	if reCaptcha != "" {
-		reCaptchaScore = getReCaptchaScore(reCaptcha)
-	} else {
-		reCaptchaScore = -1 // ReCaptcha not used
-	}
-
-	userAccount, signInAttempt := uc.authenticate(email, password, utils.GetIP(req), reCaptchaScore)
-	if err := InsertSignInAttempt(signInAttempt, uc.DB); err != nil {
-		log.Printf("auth.Authenticate: %v", err)
-	}
-	sessionData := storage.NewSessionData(req)
-
-	if signInAttempt.FailedMatch == FailedMatchAttemptsExceeded {
-		html := utils.GetTemplateWithFunctions("base", "signin", template.FuncMap{"html": utils.ToHTML})
-		err = html.Execute(res, &signInData{
-			BaseTemplateData: uc.BaseTemplateData,
-			Error:            "Too many attempts to sign in. Please, try again after an hour from now.",
-			Identifier:       email,
-			Lock:             true,
-			ReCaptchaSiteKey: config.GetConfiguration().GetString(config.RecaptchaSiteKey),
-			SessionData:      sessionData,
-		})
-		if err != nil {
-			log.Print(err)
+// signIn adds an authenticated user to the session and redirects them to their profile.
+func (uc *Controller) signIn(userAccount *UserAccount, res http.ResponseWriter, req *http.Request) {
+	if userAccount.SignOff != nil {
+		if err := ResetUserAccountSignOffPeriod(userAccount, uc.DB); err != nil {
+			log.Printf("Error reseting sign-off period: %v", err)
+		} else {
+			log.Printf("User %v reset sign off", userAccount.Email)
 		}
-		return
-	}
-
-	if userAccount == nil {
-		html := utils.GetTemplate("base", "signin")
-
-		log.Printf("Fail to login: %v", email)
-		err = html.Execute(res, &signInData{
-			BaseTemplateData: uc.BaseTemplateData,
-			Error:            "Credentials don't match.",
-			Identifier:       email,
-			Lock:             false,
-			ReCaptchaSiteKey: config.GetConfiguration().GetString(config.RecaptchaSiteKey),
-			SessionData:      sessionData,
-		})
-		if err != nil {
-			log.Print(err)
-		}
-		return
-	}
-
-	if signInAttempt.Status != StatusSucceed {
-		html := utils.GetTemplateWithFunctions("base", "signin", template.FuncMap{"html": utils.ToHTML})
-		err = html.Execute(res, &signInData{
-			BaseTemplateData: uc.BaseTemplateData,
-			Error:            "Your credentials don't match.",
-			Identifier:       email,
-			Lock:             false,
-			ReCaptchaSiteKey: config.GetConfiguration().GetString(config.RecaptchaSiteKey),
-			SessionData:      sessionData,
-		})
-		if err != nil {
-			log.Print(err)
-		}
-		return
 	}
 
 	if userAccount.Role == RoleSwimmer {
 		swimmer := FindSwimmerByUserAccount(userAccount, uc.DB)
-		if err = uc.addSwimmerToSession(swimmer.Swimmer, res, req); err != nil {
-			http.Error(res, err.Error(), http.StatusInternalServerError)
-			return
+		if swimmer != nil {
+			if err := uc.addSwimmerToSession(swimmer.Swimmer, res, req); err != nil {
+				http.Error(res, err.Error(), http.StatusInternalServerError)
+				return
+			}
 		}
 	}
 
-	if err = uc.addUserToSession(userAccount, res, req); err != nil {
+	if err := uc.addUserToSession(userAccount, res, req); err != nil {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	// Looks for pending invitation and redirect if any
-	confirmationLink := storage.GetSessionEntryValue(req, "profile", "confirmation")
-	if len(confirmationLink) > 0 {
-		http.Redirect(res, req, confirmationLink, http.StatusSeeOther)
-		if err := storage.RemoveSessionEntry(res, req, "profile", "confirmation"); err != nil {
-			log.Printf("Error removing session entry: %v", err)
-		}
-		return
-	}
-
-	redirect := storage.GetSessionEntryValue(req, "profile", "redirect")
-	if len(redirect) > 0 {
-		http.Redirect(res, req, redirect, http.StatusSeeOther)
-		if err := storage.RemoveSessionEntry(res, req, "profile", "redirect"); err != nil {
-			log.Printf("Error removing session entry: %v", err)
-		}
-		return
-	}
+	log.Printf("User %v signed in", userAccount.Email)
 
 	if userAccount.Role == RoleSwimmer {
 		http.Redirect(res, req, "/profile/swimmers", http.StatusSeeOther)
@@ -466,7 +313,6 @@ func (uc *Controller) ProfileForm(res http.ResponseWriter, req *http.Request, se
 	data := &profileData{
 		BaseTemplateData: uc.BaseTemplateData,
 		SessionData:      sessionData,
-		Email:            strings.ToLower(strings.TrimSpace(req.PostForm.Get("email"))),
 		FirstName:        strings.TrimSpace(req.PostForm.Get("firstName")),
 		LastName:         strings.TrimSpace(req.PostForm.Get("lastName")),
 		BirthDate:        req.PostForm.Get("birthDate"),
@@ -476,8 +322,8 @@ func (uc *Controller) ProfileForm(res http.ResponseWriter, req *http.Request, se
 	}
 
 	data.CurrentUser = FindUserAccountByEmail(sessionData.Email, uc.DB)
-	data.ExistingUser = FindUserAccountByEmail(data.Email, uc.DB)
 	data.CurrentSwimmer = FindSwimmerByUserAccount(data.CurrentUser, uc.DB)
+	data.Email = data.CurrentUser.Email
 	data.Role = data.CurrentUser.Role
 
 	// Back to the profile form in case of error.
@@ -499,7 +345,6 @@ func (uc *Controller) ProfileForm(res http.ResponseWriter, req *http.Request, se
 
 	data.CurrentUser.FirstName = data.FirstName
 	data.CurrentUser.LastName = data.LastName
-	data.CurrentUser.Email = data.Email
 
 	if data.CurrentUser.Role == RoleSwimmer && data.CurrentSwimmer != nil {
 		data.CurrentSwimmer.Swimmer.Team.ID.Int64 = team
@@ -1270,7 +1115,6 @@ func (uc *Controller) SwimmerFormSearch(res http.ResponseWriter, req *http.Reque
 	data := &swimmerData{
 		SessionData:      sessionData,
 		BaseTemplateData: uc.BaseTemplateData,
-		Email:            strings.ToLower(strings.TrimSpace(req.PostForm.Get("email"))),
 	}
 
 	data.Jurisdictions, err = swimming.FindJurisdictionsByLevel(swimming.JurisdictionLevelRegion, uc.DB)
@@ -1337,59 +1181,6 @@ func (uc *Controller) SwimmerLinkForm(res http.ResponseWriter, req *http.Request
 	http.Redirect(res, req, "/profile/", http.StatusSeeOther)
 }
 
-func (uc *Controller) authenticate(email, password, ipAddress string, humanScore float32) (*UserAccount, SignInAttempt) {
-	signInAttempt := SignInAttempt{
-		Identifier: email,
-		HumanScore: humanScore,
-		IPAddress:  ipAddress,
-	}
-
-	if TooManySignInAttempts(ipAddress, uc.DB) {
-		signInAttempt.Status = StatusFailed
-		signInAttempt.FailedMatch = FailedMatchAttemptsExceeded
-		log.Printf("Too many sign in attempts made by: %v", email)
-		return nil, signInAttempt
-	}
-
-	userAccount := FindUserAccountByEmail(strings.ToLower(email), uc.DB)
-
-	if userAccount == nil {
-		signInAttempt.Status = StatusFailed
-		signInAttempt.FailedMatch = FailedMatchIdentifier
-		log.Printf("User with identifier %v not found", email)
-		return userAccount, signInAttempt
-	}
-
-	if err := bcrypt.CompareHashAndPassword(userAccount.Password, []byte(password)); err != nil {
-		log.Printf("Fail to login: %v", email)
-		signInAttempt.Status = StatusFailed
-		signInAttempt.FailedMatch = FailedMatchPassword
-		return userAccount, signInAttempt
-	}
-
-	if humanScore >= 0 && humanScore < 0.5 {
-		signInAttempt.Status = StatusFailed
-		signInAttempt.FailedMatch = FailedMatchHumanScore
-		log.Printf("Human score %v is too low to authenticate", humanScore)
-		return userAccount, signInAttempt
-	} else if humanScore < 0 {
-		log.Printf("ReCaptcha not used")
-	}
-
-	if userAccount.SignOff != nil {
-		if err := ResetUserAccountSignOffPeriod(userAccount, uc.DB); err != nil {
-			log.Printf("Error reseting sign-off period: %v", err)
-		} else {
-			log.Printf("User %v reset sign off", email)
-		}
-	}
-
-	signInAttempt.Status = StatusSucceed
-	log.Printf("User %v authenticated", email)
-
-	return userAccount, signInAttempt
-}
-
 func (uc *Controller) SignOut(res http.ResponseWriter, req *http.Request) {
 	email := storage.GetSessionEntryValue(req, "profile", "email")
 	role := storage.GetSessionEntryValue(req, "profile", "role")
@@ -1419,35 +1210,6 @@ func (uc *Controller) SignOut(res http.ResponseWriter, req *http.Request) {
 	log.Printf("User %v signed out.", email)
 
 	http.Redirect(res, req, "/", http.StatusSeeOther)
-}
-
-func getReCaptchaScore(reCaptchaResponse string) float32 {
-	reCaptchaSecretKey := config.GetConfiguration().GetString(config.RecaptchaSecretKey)
-	reqBody := url.Values{
-		"secret":   {reCaptchaSecretKey},
-		"response": {reCaptchaResponse},
-	}
-	reCaptchaRes, err := http.PostForm("https://www.google.com/recaptcha/api/siteverify", reqBody)
-	if err != nil {
-		log.Printf("Error calling reCaptcha API: %v", err)
-	}
-	if reCaptchaRes != nil {
-		defer reCaptchaRes.Body.Close()
-
-		var reCaptchaResBody map[string]interface{}
-		decoder := json.NewDecoder(reCaptchaRes.Body)
-		if err := decoder.Decode(&reCaptchaResBody); err != nil {
-			log.Printf("Error decoding reCaptcha response: %v", err)
-		}
-		reCaptchaScore, err := strconv.ParseFloat(fmt.Sprintf("%v", reCaptchaResBody["score"]), 32)
-		if err != nil {
-			log.Printf("Error parsing reCaptcha score: %v", err)
-		}
-
-		log.Printf("Success: %v, Score: %v", reCaptchaResBody["success"], reCaptchaResBody["score"])
-		return float32(reCaptchaScore)
-	}
-	return 0
 }
 
 func (uc *Controller) addUserToSession(userAccount *UserAccount, res http.ResponseWriter, req *http.Request) error {
@@ -1527,42 +1289,26 @@ func (uc *Controller) GoogleSignIn(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	// Check if user exists or create new user
-	userAccount := FindUserAccountByEmail(strings.ToLower(googleUser.Email), uc.DB)
+	userAccount := FindUserAccountByEmail(googleUser.Email, uc.DB)
 
+	// Unknown Google accounts complete their profile in the signup page before the account is created.
 	if userAccount == nil {
-		// Create new user account from Google profile
-		userAccount = &UserAccount{
-			Email:     strings.ToLower(googleUser.Email),
-			FirstName: googleUser.GivenName,
-			LastName:  googleUser.FamilyName,
-			Role:      RoleParent, // Default role
-			Password:  []byte{},   // No password for Google users
+		signup := map[string]string{
+			"signupEmail":     strings.ToLower(strings.TrimSpace(googleUser.Email)),
+			"signupFirstName": googleUser.GivenName,
+			"signupLastName":  googleUser.FamilyName,
 		}
-
-		userAccount.ID, err = InsertUserAccount(userAccount, uc.DB)
-		if err != nil {
-			log.Printf("Error creating user from Google sign-in: %v", err)
-			http.Error(res, "Error creating user account", http.StatusInternalServerError)
-			return
+		for key, value := range signup {
+			if err := storage.AddSessionEntry(res, req, "profile", key, value); err != nil {
+				http.Error(res, err.Error(), http.StatusInternalServerError)
+				return
+			}
 		}
-		log.Printf("Created new user account for Google user: %v", userAccount.Email)
-	}
-
-	// Sign in the user
-	if err = uc.addUserToSession(userAccount, res, req); err != nil {
-		http.Error(res, err.Error(), http.StatusInternalServerError)
+		http.Redirect(res, req, "/signup/", http.StatusSeeOther)
 		return
 	}
 
-	log.Printf("Google user %v signed in successfully", userAccount.Email)
-
-	// Redirect based on user role
-	if userAccount.Role == RoleSwimmer {
-		http.Redirect(res, req, "/profile/swimmers", http.StatusSeeOther)
-	} else {
-		http.Redirect(res, req, "/profile/", http.StatusSeeOther)
-	}
+	uc.signIn(userAccount, res, req)
 }
 
 // verifyGoogleToken validates the Google ID token

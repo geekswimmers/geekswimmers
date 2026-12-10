@@ -9,33 +9,35 @@
 
     <div class="card">
         <div class="card-body">
-            <div id="g_id_onload"
-                data-client_id="{{.GoogleClientID}}"
-                data-callback="handleCredentialResponse"
-                data-auto_prompt="false"
-                data-cancel_on_tap_outside="false">
-            </div>
-
             <div class="card">
                 <div class="card-body">
-                    <!-- Google Sign-In Button -->
-                    {{if .GoogleClientID}}
-                        <div class="mb-3 text-center">
-                            <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"></div>
-                        </div>
-                        <hr class="my-4">
-                        <div class="text-center text-muted mb-3">
-                            <small>or sign in with your email</small>
+                    {{if .Error }}
+                        <div class="alert alert-warning" role="alert">
+                            {{html .Error}}
                         </div>
                     {{end}}
 
-                    <form id="signup-form" method="post" action="/signup/">
-                        {{if .Error }}
+                    {{if not .Email}}
+                        <div id="g_id_onload"
+                            data-client_id="{{.GoogleClientID}}"
+                            data-callback="handleCredentialResponse"
+                            data-auto_prompt="false"
+                            data-cancel_on_tap_outside="false">
+                        </div>
+
+                        {{if .GoogleClientID}}
+                            <p class="text-center">Start by choosing the Google account you want to use with Geek Swimmers.</p>
+                            <div class="mb-3 text-center">
+                                <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="signup_with" data-shape="rectangular" data-logo_alignment="left"></div>
+                            </div>
+                        {{else}}
                             <div class="alert alert-warning" role="alert">
-                                {{html .Error}}
+                                Sign-up is unavailable because Google Sign-In is not configured.
                             </div>
                         {{end}}
-
+                        <p class="text-center">Already have an account? <a href="/auth/signin/">Sign in</a>.</p>
+                    {{else}}
+                    <form id="signup-form" method="post" action="/signup/">
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
@@ -55,7 +57,7 @@
                         
                         <div class="mb-3">
                             <label for="email">Email</label>
-                            <input type="email" class="form-control" id="email" name="email" aria-describedby="emailHelp" placeholder="email@example.com" maxlength="100" value="{{.Email}}" required>
+                            <input type="email" class="form-control" id="email" value="{{.Email}}" readonly>
                             <span class="error">{{html .ErrorEmail}}</span>
                         </div>
 
@@ -126,30 +128,19 @@
                         <div class="mb-3">
                             <p>
                                 By creating an account, you agree to our <a href="#" data-bs-toggle="modal" data-bs-target="#termsAndConditionsModal">Terms and Conditions</a> and 
-                                <a href="#" data-bs-toggle="modal" data-bs-target="#privacyPolicyModal">Privacy Policy</a>. 
-                                We'll occasionally send you account-related emails, and you can unsubscribe from marketing-related emails at any time.
+                                <a href="#" data-bs-toggle="modal" data-bs-target="#privacyPolicyModal">Privacy Policy</a>.
                             </p>
                         </div>
-                        {{if .ReCaptchaSiteKey}}
-                            <button type="submit" id="btnSignUp" class="btn btn-primary g-recaptcha" data-sitekey="{{.ReCaptchaSiteKey}}" data-callback='onSubmit' data-action='submit'>
-                                <svg width="1.5em" height="1.5em" viewBox="0 0 16 16" class="bi bi-file-person" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                    <path fill-rule="evenodd" d="M4 1h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H4z"/>
-                                    <path d="M13.784 14c-.497-1.27-1.988-3-5.784-3s-5.287 1.73-5.784 3h11.568z"/>
-                                    <path fill-rule="evenodd" d="M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
-                                </svg> Sign Up
-                            </button>
-                        {{else}}
-                            <button type="submit" class="btn btn-primary">
-                                <svg width="1.5em" height="1.5em" viewBox="0 0 16 16" class="bi bi-file-person" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                    <path fill-rule="evenodd" d="M4 1h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H4z"/>
-                                    <path d="M13.784 14c-.497-1.27-1.988-3-5.784-3s-5.287 1.73-5.784 3h11.568z"/>
-                                    <path fill-rule="evenodd" d="M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
-                                </svg> Sign Up
-                            </button>
-                        {{end}}
+                        <button type="submit" class="btn btn-primary">
+                            <svg width="1.5em" height="1.5em" viewBox="0 0 16 16" class="bi bi-file-person" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd" d="M4 1h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H4z"/>
+                                <path d="M13.784 14c-.497-1.27-1.988-3-5.784-3s-5.287 1.73-5.784 3h11.568z"/>
+                                <path fill-rule="evenodd" d="M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+                            </svg> Sign Up
+                        </button>
                         <a class="btn btn-secondary" href="/" role="button">Cancel</a>
-                        <br><br><p>Already have an account? <a href="/auth/signin/">Sign in</a>.</p>
                     </form>
+                    {{end}}
                 </div>
             </div>
         </div>
@@ -191,9 +182,8 @@
 {{end}}
 
 {{define "scripts"}}
-   <script src="https://accounts.google.com/gsi/client" async></script>
-
-    {{if .GoogleClientID}}
+    {{if and .GoogleClientID (not .Email)}}
+        <script src="https://accounts.google.com/gsi/client" async></script>
         <script>
             function handleCredentialResponse(response) {
                 // Create a form to submit the credential
@@ -213,19 +203,13 @@
         </script>
     {{end}}
 
-    {{if .ReCaptchaSiteKey}}
-        <script src="https://www.google.com/recaptcha/api.js"></script>
+    {{if .Email}}
         <script>
-            function onSubmit(token) {
-                document.getElementById("signup-form").submit();
+            if (document.getElementById("roleSwimmer") && document.getElementById("roleSwimmer").checked) {
+                document.getElementById('forRoleSwimmer').style.display = 'block';
             }
+
+            updateTeamsByJurisdiction({{.Team}});
         </script>
     {{end}}
-    <script>
-        if (document.getElementById("roleSwimmer").checked) {
-            document.getElementById('forRoleSwimmer').style.display = 'block';
-        }
-
-        updateTeamsByJurisdiction({{.Team}});
-    </script>
 {{end}}

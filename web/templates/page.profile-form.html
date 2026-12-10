@@ -35,8 +35,8 @@
 
                 <div class="mb-3">
                     <label for="email">Email</label>
-                    <input type="email" class="form-control" id="email" name="email" aria-describedby="emailHelp" placeholder="email@example.com" maxlength="100" value="{{.Email}}" required>
-                    <span class="error">{{html .ErrorEmail}}</span>
+                    <input type="email" class="form-control" id="email" value="{{.Email}}" readonly>
+                    <small class="text-body-secondary">This is the Google account you sign in with.</small>
                 </div>
 
                 {{if and .BirthDate .Gender}}

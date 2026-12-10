@@ -15,7 +15,6 @@ var sessionStore *sessions.CookieStore
 type SessionData struct {
 	AcceptedCookies bool
 	BirthDate       string
-	Confirmation    string
 	Course          string
 	Email           string
 	Event           string

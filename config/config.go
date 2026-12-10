@@ -31,11 +31,6 @@ const (
 	// GoogleClientSecret is the OAuth2 Client Secret for Google Sign-In.
 	GoogleClientSecret = "google.clientsecret"
 
-	// RecaptchaSiteKey reCAPTCHA Site Key used in the sign up page publically.
-	RecaptchaSiteKey = "recaptcha.sitekey"
-	// RecaptchaSecretKey reCAPTCHA Secret Key used in the backend to verify the authenticity with reCAPTCHA server.
-	RecaptchaSecretKey = "recaptcha.secretkey"
-
 	// ServerPort is the HTTP port used to serve the application.
 	ServerPort = "server.port"
 	// ServerSessionKey is the key used to encrypt the session cookie.
@@ -113,9 +108,6 @@ func bindEnvironmentVariables(viperConfig *viper.Viper) {
 
 	utils.LogError(viperConfig.BindEnv(GoogleClientID, "GOOGLE_CLIENTID"), "GOOGLE_CLIENTID not available")
 	utils.LogError(viperConfig.BindEnv(GoogleClientSecret, "GOOGLE_CLIENTSECRET"), "GOOGLE_CLIENTSECRET not available")
-
-	utils.LogError(viperConfig.BindEnv(RecaptchaSiteKey, "RECAPTCHA_SITEKEY"), "RECAPTCHA_SITEKEY not available")
-	utils.LogError(viperConfig.BindEnv(RecaptchaSecretKey, "RECAPTCHA_SECRETKEY"), "RECAPTCHA_SECRETKEY not available")
 
 	utils.LogError(viperConfig.BindEnv(ServerPort, "PORT"), "PORT not available")
 	utils.LogError(viperConfig.BindEnv(ServerSessionKey, "SERVER_SESSION_KEY"), "SERVER_SESSION_KEY not available")

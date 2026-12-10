@@ -31,7 +31,6 @@ type signUpData struct {
 	Jurisdictions       []*swimming.Jurisdiction
 	LastName            string
 	PrivacyPolicy       string
-	ReCaptchaSiteKey    string
 	Role                string
 	SessionData         *storage.SessionData
 	TermsAndConditions  string
@@ -98,13 +97,6 @@ func (sud *signUpData) valid() bool {
 		valid = false
 	}
 
-	// Validates email
-	if !utils.IsEmailAddressValid(sud.Email) {
-		log.Printf("Invalid email address: %v", sud.Email)
-		sud.ErrorEmail = "Invalid email address."
-		valid = false
-	}
-
 	if sud.ExistingUserAccount != nil {
 		sud.ErrorEmail = "This email is already in use. Do you want to <a href='/auth/signin/'>sign in</a> instead?"
 		valid = false
@@ -165,14 +157,6 @@ func (sud *signUpData) valid() bool {
 	return valid
 }
 
-type passwordViewData struct {
-	Confirmation     string
-	Email            string
-	Error            string
-	BaseTemplateData *utils.BaseTemplateData
-	SessionData      *storage.SessionData
-}
-
 type profileData struct {
 	BaseTemplateData *utils.BaseTemplateData
 	BirthDate        string
@@ -183,11 +167,9 @@ type profileData struct {
 	Error            string
 	ErrorBirthDate   string
 	ErrorTeam        string
-	ErrorEmail       string
 	ErrorFirstName   string
 	ErrorGender      string
 	ErrorLastName    string
-	ExistingUser     *UserAccount
 	FirstName        string
 	Gender           string
 	Jurisdiction     int64
@@ -213,20 +195,6 @@ func (sud *profileData) valid() bool {
 		log.Printf("Invalid last name: %v", sud.LastName)
 		sud.ErrorLastName = "Last Name is empty."
 		valid = false
-	}
-
-	// Validates email
-	if !utils.IsEmailAddressValid(sud.Email) {
-		log.Printf("Invalid email address: %v", sud.Email)
-		sud.ErrorEmail = "Invalid email address."
-		valid = false
-	} else {
-		if sud.CurrentUser.Email != sud.Email {
-			if sud.ExistingUser != nil {
-				sud.ErrorEmail = "This email is already in use. Do you want to <a href='/auth/signin/'>sign in</a> instead?"
-				valid = false
-			}
-		}
 	}
 
 	if sud.CurrentUser.Role == RoleSwimmer && sud.CurrentSwimmer != nil {
@@ -458,20 +426,9 @@ type timeBenchmarkData struct {
 	Considered   bool
 }
 
-type setNewPasswordData struct {
-	Confirmation     string
-	Email            string
-	Error            string
-	BaseTemplateData *utils.BaseTemplateData
-	SessionData      *storage.SessionData
-}
-
 type signInData struct {
 	BaseTemplateData *utils.BaseTemplateData
 	Error            string
-	Identifier       string
 	GoogleClientID   string
-	Lock             bool
-	ReCaptchaSiteKey string
 	SessionData      *storage.SessionData
 }

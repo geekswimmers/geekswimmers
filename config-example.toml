@@ -16,9 +16,5 @@ sessionkey = "WFE5FU3TGN7LWJBRMIXUNQ4W5ZNXJRCXSCGVOBPIXRQ4JUMZ5V3D6YUGSKWIGXP3ZX
 clientid = ""
 clientsecret = ""
 
-[recaptcha]
-sitekey = ""
-secretkey = ""
-
 [monitoring]
 googleanalytics = ""

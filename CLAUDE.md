@@ -57,7 +57,7 @@ Each domain module (in `modules/`) follows this structure:
 - **Configuration:** Viper (TOML files + env vars)
 - **Session:** Gorilla sessions with secure cookies
 - **Templating:** Go standard library + goldmark (markdown to HTML)
-- **Security:** bcrypt for password hashing, JWT for Google OAuth
+- **Security:** Google Sign-In (JWT ID tokens) is the only authentication method
 - **Migration:** golang-migrate with SQL migration files
 - **CORS:** rs/cors for cross-origin requests
 
@@ -131,13 +131,12 @@ Configuration is loaded from `config.toml` (or provided via environment variable
 
 - **database** - PostgreSQL connection URL, pool settings
 - **server** - HTTP port, session encryption key
-- **google** - OAuth2 credentials
-- **recaptcha** - reCAPTCHA keys
+- **google** - OAuth2 client ID used by Google Sign-In, the only authentication method
 - **monitoring** - Google Analytics ID
 
 Environment variables override TOML values:
 - `DATABASE_URL`, `DATABASE_MAXOPENCONNS`, `DATABASE_CONNMAXLIFETIME`
-- `GOOGLE_*`, `RECAPTCHA_*`
+- `GOOGLE_*`
 - `PORT`, `SERVER_SESSION_KEY`, `SERVER_URL`, `MONITORING_GOOGLE_ANALYTICS`
 
 **To generate a secure session key:**

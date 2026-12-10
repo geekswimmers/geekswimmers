@@ -9,17 +9,9 @@ import (
 )
 
 const (
-	FailedMatchIdentifier       = "IDENTIFIER"
-	FailedMatchPassword         = "PASSWORD"
-	FailedMatchHumanScore       = "HUMAN_SCORE"
-	FailedMatchAttemptsExceeded = "ATTEMPTS_EXCEEDED"
-
 	RoleAdmin   = "ADMIN"
 	RoleSwimmer = "SWIMMER"
 	RoleParent  = "PARENT"
-
-	StatusSucceed = "SUCCEED"
-	StatusFailed  = "FAILED"
 
 	ParentSwimmerApprovalPending   = "PENDING"
 	ParentSwimmerApprovalAccepted  = "ACCEPTED"
@@ -29,11 +21,8 @@ const (
 type UserAccount struct {
 	ID              int64
 	Email           string
-	Password        []byte
 	FirstName       string
 	LastName        string
-	HumanScore      float32
-	Confirmation    *string
 	Created         time.Time
 	Modified        time.Time
 	SignOff         *time.Time
@@ -77,25 +66,6 @@ type SwimmerBestTime struct {
 
 	// Transient
 	Points int
-}
-
-type EmailMessage struct {
-	ID        int64
-	Recipient string
-	Subject   string
-	Body      string
-	Username  string
-	Sent      time.Time
-}
-
-type SignInAttempt struct {
-	ID          int64
-	Identifier  string
-	HumanScore  float32
-	Created     time.Time
-	Status      string
-	IPAddress   string
-	FailedMatch string
 }
 
 // GoogleIDToken represents the structure of a Google ID token
