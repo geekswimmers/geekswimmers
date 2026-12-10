@@ -140,8 +140,6 @@ func (s *Server) Routes(btc utils.BaseTemplateData) {
 	s.Router.Get("/admin/updates/", s.handleAdminAuthRequest(adminController.ServiceUpdatesView))
 
 	s.Router.Get("/auth/confirm/:confirmation", s.handleRequest(userController.ChangePasswordView))
-	s.Router.Get("/auth/password/reset/", http.HandlerFunc(userController.ResetPasswordView))
-	s.Router.Post("/auth/password/reset/", s.handleRequest(userController.ResetPassword))
 	s.Router.Post("/auth/password/", s.handleRequest(userController.SetNewPassword))
 	s.Router.Get("/auth/signout/", http.HandlerFunc(userController.SignOut))
 	s.Router.Get("/auth/signin/", http.HandlerFunc(userController.SignInView))

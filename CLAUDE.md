@@ -132,13 +132,12 @@ Configuration is loaded from `config.toml` (or provided via environment variable
 - **database** - PostgreSQL connection URL, pool settings
 - **server** - HTTP port, session encryption key
 - **google** - OAuth2 credentials
-- **email** - SMTP settings for transactional emails
 - **recaptcha** - reCAPTCHA keys
 - **monitoring** - Google Analytics ID
 
 Environment variables override TOML values:
 - `DATABASE_URL`, `DATABASE_MAXOPENCONNS`, `DATABASE_CONNMAXLIFETIME`
-- `EMAIL_*`, `GOOGLE_*`, `RECAPTCHA_*`
+- `GOOGLE_*`, `RECAPTCHA_*`
 - `PORT`, `SERVER_SESSION_KEY`, `SERVER_URL`, `MONITORING_GOOGLE_ANALYTICS`
 
 **To generate a secure session key:**

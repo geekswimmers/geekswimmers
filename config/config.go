@@ -26,19 +26,6 @@ const (
 	// DatabaseConnMaxLifetime defines the time the idle connections will remain active before being discarded. The default is 2.
 	DatabaseConnMaxLifetime = "database.connmaxlifetime"
 
-	// EmailServer is the URL address of the email server
-	EmailServer = "email.server"
-	// EmailPort is the number of the port in the server open for email exchange
-	EmailPort = "email.port"
-	// EmailTransport indicates the user transport layer security used
-	EmailTransport = "email.transport"
-	// EmailUsername is the user with the right to send email messages
-	EmailUsername = "email.username"
-	// EmailPassword is a secret key used to legitimate the identity of the user
-	EmailPassword = "email.password"
-	// EmailFrom is the address used as from in an email message
-	EmailFrom = "email.from"
-
 	// GoogleClientID is the OAuth2 Client ID for Google Sign-In.
 	GoogleClientID = "google.clientid"
 	// GoogleClientSecret is the OAuth2 Client Secret for Google Sign-In.
@@ -123,13 +110,6 @@ func bindEnvironmentVariables(viperConfig *viper.Viper) {
 	utils.LogError(viperConfig.BindEnv(DatabaseURL, "DATABASE_URL"), "DATABASE_URL not available")
 	utils.LogError(viperConfig.BindEnv(DatabaseMaxOpenConns, "DATABASE_MAXOPENCONNS"), "DATABASE_MAXOPENCONNS not available")
 	utils.LogError(viperConfig.BindEnv(DatabaseConnMaxLifetime, "DATABASE_CONNMAXLIFETIME"), "DATABASE_CONNMAXLIFETIME not available")
-
-	utils.LogError(viperConfig.BindEnv(EmailServer, "EMAIL_SERVER"), "EMAIL_SERVER not available")
-	utils.LogError(viperConfig.BindEnv(EmailPort, "EMAIL_PORT"), "EMAIL_PORT not available")
-	utils.LogError(viperConfig.BindEnv(EmailTransport, "EMAIL_TRANSPORT"), "EMAIL_TRANSPORT not available")
-	utils.LogError(viperConfig.BindEnv(EmailUsername, "EMAIL_USERNAME"), "EMAIL_USERNAME not available")
-	utils.LogError(viperConfig.BindEnv(EmailPassword, "EMAIL_PASSWORD"), "EMAIL_PASSWORD not available")
-	utils.LogError(viperConfig.BindEnv(EmailFrom, "EMAIL_FROM"), "EMAIL_FROM not available")
 
 	utils.LogError(viperConfig.BindEnv(GoogleClientID, "GOOGLE_CLIENTID"), "GOOGLE_CLIENTID not available")
 	utils.LogError(viperConfig.BindEnv(GoogleClientSecret, "GOOGLE_CLIENTSECRET"), "GOOGLE_CLIENTSECRET not available")

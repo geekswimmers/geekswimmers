@@ -6,7 +6,6 @@ import (
 	"geekswimmers/modules/times"
 	"geekswimmers/storage"
 	"geekswimmers/utils"
-	"geekswimmers/utils/messaging"
 	"log"
 	"time"
 )
@@ -100,7 +99,7 @@ func (sud *signUpData) valid() bool {
 	}
 
 	// Validates email
-	if !messaging.IsEmailAddressValid(sud.Email) {
+	if !utils.IsEmailAddressValid(sud.Email) {
 		log.Printf("Invalid email address: %v", sud.Email)
 		sud.ErrorEmail = "Invalid email address."
 		valid = false
@@ -217,7 +216,7 @@ func (sud *profileData) valid() bool {
 	}
 
 	// Validates email
-	if !messaging.IsEmailAddressValid(sud.Email) {
+	if !utils.IsEmailAddressValid(sud.Email) {
 		log.Printf("Invalid email address: %v", sud.Email)
 		sud.ErrorEmail = "Invalid email address."
 		valid = false
@@ -465,11 +464,6 @@ type setNewPasswordData struct {
 	Error            string
 	BaseTemplateData *utils.BaseTemplateData
 	SessionData      *storage.SessionData
-}
-
-type resetPasswordData struct {
-	Email            string
-	BaseTemplateData *utils.BaseTemplateData
 }
 
 type signInData struct {

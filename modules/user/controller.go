@@ -12,7 +12,6 @@ import (
 	"geekswimmers/modules/times"
 	"geekswimmers/storage"
 	"geekswimmers/utils"
-	"geekswimmers/utils/messaging"
 	"html/template"
 	"io"
 	"log"
@@ -180,27 +179,7 @@ func (uc *Controller) SignUp(res http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	if config.GetConfiguration().GetString(config.EmailServer) != "" {
-		// Do not send email in case the interaction is more likely done by a bot. The record remains to avoid
-		// reattempts and it will be purged by a job after a while.
-		if userAccount.HumanScore > 0.5 {
-			body := messaging.GetEmailTemplate("signup", &messaging.EmailData{
-				CurrentEmail: userAccount.Email,
-				ServerUrl:    config.GetConfiguration().GetString(config.ServerURL),
-				Confirmation: *userAccount.Confirmation,
-			})
-
-			go messaging.SendMessage(userAccount.Email, "Welcome to Geek Swimmers!", body, uc.DB)
-		}
-
-		html = utils.GetTemplate("base", "signup-ok")
-		err = html.Execute(res, data)
-		if err != nil {
-			log.Print(err)
-		}
-	} else {
-		http.Redirect(res, req, "/auth/confirm/"+confirmation, http.StatusSeeOther)
-	}
+	http.Redirect(res, req, "/auth/confirm/"+confirmation, http.StatusSeeOther)
 }
 
 func (uc *Controller) ChangePasswordView(res http.ResponseWriter, req *http.Request) {
@@ -265,55 +244,7 @@ func (uc *Controller) SetNewPassword(res http.ResponseWriter, req *http.Request)
 		log.Print(err)
 	}
 
-	if config.GetConfiguration().GetString(config.EmailServer) != "" {
-		body := messaging.GetEmailTemplate("reset-password-ok", nil)
-		go messaging.SendMessage(userAccount.Email, "Your new password on Geek Swimmers has been set!", body, uc.DB)
-	}
-
 	http.Redirect(res, req, "/auth/signin/", http.StatusSeeOther)
-}
-
-func (uc *Controller) ResetPasswordView(res http.ResponseWriter, _ *http.Request) {
-	html := utils.GetTemplate("base", "password-reset")
-
-	err := html.Execute(res, nil)
-	if err != nil {
-		log.Print(err)
-	}
-}
-
-func (uc *Controller) ResetPassword(res http.ResponseWriter, req *http.Request) {
-	err := req.ParseForm()
-	if err != nil {
-		log.Print(err)
-	}
-
-	email := strings.ToLower(req.PostForm.Get("email"))
-	userAccount := FindUserAccountByEmail(email, uc.DB)
-
-	if userAccount != nil {
-		confirmation := uuid.New().String()
-		userAccount.Confirmation = &confirmation
-		err = updateUserAccount(userAccount, uc.DB)
-		if err == nil {
-			body := messaging.GetEmailTemplate("reset-password", &messaging.EmailData{
-				ServerUrl:    config.GetConfiguration().GetString(config.ServerURL),
-				Confirmation: *userAccount.Confirmation,
-			})
-
-			go messaging.SendMessage(userAccount.Email, "Reset your password on geekswimmers.com", body, uc.DB)
-		}
-	}
-
-	html := utils.GetTemplate("base", "password-reset-ok")
-
-	err = html.Execute(res, &resetPasswordData{
-		Email:            email,
-		BaseTemplateData: uc.BaseTemplateData,
-	})
-	if err != nil {
-		log.Print(err)
-	}
 }
 
 func (uc *Controller) SignInView(res http.ResponseWriter, req *http.Request) {
@@ -399,7 +330,7 @@ func (uc *Controller) SignIn(res http.ResponseWriter, req *http.Request) {
 		html := utils.GetTemplateWithFunctions("base", "signin", template.FuncMap{"html": utils.ToHTML})
 		err = html.Execute(res, &signInData{
 			BaseTemplateData: uc.BaseTemplateData,
-			Error:            "Your credentials don't match.", //Did you <a href='/auth/password/reset/'>forget your password</a>?",
+			Error:            "Your credentials don't match.",
 			Identifier:       email,
 			Lock:             false,
 			ReCaptchaSiteKey: config.GetConfiguration().GetString(config.RecaptchaSiteKey),
@@ -1349,7 +1280,7 @@ func (uc *Controller) SwimmerFormSearch(res http.ResponseWriter, req *http.Reque
 	}
 
 	// Validates email
-	if !messaging.IsEmailAddressValid(data.Email) {
+	if !utils.IsEmailAddressValid(data.Email) {
 		log.Printf("Invalid email address: %v", data.Email)
 		data.ErrorEmail = "Invalid email address."
 	}
