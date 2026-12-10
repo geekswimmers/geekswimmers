@@ -37,7 +37,7 @@ Each domain module (in `modules/`) follows this structure:
 - **admin** - Admin console, time standards management, meet/record imports, service updates
 - **times** - Time standards, records, benchmarks for competitive times
 - **swimming** - Swim styles and events data, team resources
-- **content** - Blog articles, legal pages, content management
+- **content** - Legal pages, quotes, service updates
 - **web** - Home page, legal documents, public pages
 
 ### Data Flow
@@ -66,7 +66,7 @@ Each domain module (in `modules/`) follows this structure:
 - **CSS:** Bootstrap 5 (minified, no build step)
 - **JS:** HTMX for dynamic interactions, vanilla JS in `web/static/js/`
 - **Templates:** Go html/template (not a SPA framework)
-- **Markdown Rendering:** goldmark (for blog content and articles)
+- **Markdown Rendering:** goldmark (for legal pages and service updates)
 
 The frontend is **server-rendered HTML with progressive enhancement via HTMX**. No JavaScript build pipeline.
 
@@ -236,7 +236,7 @@ Route groups by function:
 - **Web/Public** - Home, legal docs, signup, auth
 - **Admin** - Console, standards, meets, service updates (require admin role)
 - **Profile** - User profiles, swimmers, best times (require auth)
-- **Content** - Blog articles, styling guides
+- **Content** - Styling guides
 - **Times** - Standards, records, benchmarks (public)
 - **API** - Teams, events, best times (some require auth)
 - **Static** - CSS, JS, images from `web/static/`

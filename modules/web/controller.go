@@ -44,12 +44,6 @@ func (wc *Controller) HomeView(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
 	}
 
-	articles, err := content.FindHighlightedArticles(wc.DB)
-	if err != nil {
-		log.Printf("home.Articles.%v", err)
-		http.Error(res, err.Error(), http.StatusInternalServerError)
-	}
-
 	serviceUpdates, err := content.FindServiceUpdates(wc.DB)
 	if err != nil {
 		log.Printf("home.Updates.%v", err)
@@ -58,7 +52,6 @@ func (wc *Controller) HomeView(res http.ResponseWriter, req *http.Request) {
 
 	ctx := &homeViewData{
 		QuoteOfTheDay:    quoteOfTheDay,
-		Articles:         articles,
 		Updates:          serviceUpdates,
 		Jurisdictions:    jurisdictions,
 		Events:           events,
@@ -117,15 +110,8 @@ func (wc *Controller) CrawlerView(res http.ResponseWriter, _ *http.Request) {
 }
 
 func (wc *Controller) SitemapView(res http.ResponseWriter, req *http.Request) {
-	articles, err := content.FindArticlesExcept("", wc.DB)
-	if err != nil {
-		log.Printf("home.Articles.%v", err)
-		http.Error(res, err.Error(), http.StatusInternalServerError)
-	}
-
 	sessionData := storage.NewSessionData(req)
 	ctx := &sitemapViewData{
-		Articles:    articles,
 		SessionData: sessionData,
 	}
 

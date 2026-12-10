@@ -8,7 +8,6 @@ import (
 )
 
 type homeViewData struct {
-	Articles         []*content.Article
 	Updates          []*content.ServiceUpdate
 	Jurisdictions    []*swimming.Jurisdiction
 	Events           []*swimming.Event
@@ -26,7 +25,6 @@ type homeViewData struct {
 }
 
 type sitemapViewData struct {
-	Articles    []*content.Article
 	SessionData *storage.SessionData
 }
 

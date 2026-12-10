@@ -2,16 +2,6 @@
 
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
-        <loc>https://www.geekswimmers.com/content/blog/</loc>
-        <lastmod>2025-03-24</lastmod>
-    </url>
-    {{range .Articles}}
-    <url>
-        <loc>https://www.geekswimmers.com/content/blog/{{.Reference}}/</loc>
-        <lastmod>{{ .Published.Format "2006-01-02" }}</lastmod>
-    </url>
-    {{end}}
-    <url>
         <loc>https://www.geekswimmers.com/times/standards</loc>
         <lastmod>2024-10-31</lastmod>
     </url>
