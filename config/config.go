@@ -69,6 +69,9 @@ func InitConfiguration(filePath string) (Config, error) {
 	configuration = viper.New()
 	configuration.SetConfigFile(filePath)
 
+	configuration.SetDefault(AppName, "Geek Swimmers")
+	configuration.SetDefault(AppLogo, "logo.png")
+
 	bindEnvironmentVariables(configuration)
 
 	configuration.WatchConfig()
