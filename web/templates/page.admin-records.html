@@ -14,6 +14,10 @@
     </h3>
     <p class="lead">{{.RecordSet.Jurisdiction.SubTitle}}</p>
 
+    <p class="text-end">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#recordDialog"{{if not .DefinitionsWithoutRecord}} disabled title="All events already have a record for this gender and course"{{end}}>Add First Record</button>
+    </p>
+
     <div class="card">
         <div class="card-header">
             <form id="filter-form" method="get" action="/admin/records/{{.RecordSet.ID}}/">
@@ -78,20 +82,32 @@
                 {{range .Records}}
                     <tr>
                         <td>
+                            <a href="#" role="button" data-bs-toggle="modal" data-bs-target="#recordDialog"
+                                data-event="{{.Definition.Distance}} {{.Definition.Style | Title}}"
+                                data-definition="{{.Definition.ID}}"
+                                data-age-range="{{.Definition.AgeRange}}"
+                                data-holder="{{.HolderName}}"
+                                data-swimmer="{{if gt .Swimmer.ID 0}}{{.Swimmer.ID}}{{end}}"
+                                data-time="{{.Time | FormatMilliseconds}}"
+                                data-month="{{if .Month}}{{.Month}}{{end}}"
+                                data-year="{{if .Year}}{{.Year}}{{end}}">{{.Definition.Distance}} {{.Definition.Style | Title}}</a>
                             {{if .Previous}}
-                                <a href="/times/records/{{.RecordSet.ID}}/history/{{.Definition.ID}}/">{{.Definition.Distance}} {{.Definition.Style | Title}}</a>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="1.2em" height="1.2em" fill="currentColor" class="bi bi-clock-history" viewBox="0 0 16 16">
-                                    <path d="M8.515 1.019A7 7 0 0 0 8 1V0a8 8 0 0 1 .589.022zm2.004.45a7 7 0 0 0-.985-.299l.219-.976q.576.129 1.126.342zm1.37.71a7 7 0 0 0-.439-.27l.493-.87a8 8 0 0 1 .979.654l-.615.789a7 7 0 0 0-.418-.302zm1.834 1.79a7 7 0 0 0-.653-.796l.724-.69q.406.429.747.91zm.744 1.352a7 7 0 0 0-.214-.468l.893-.45a8 8 0 0 1 .45 1.088l-.95.313a7 7 0 0 0-.179-.483m.53 2.507a7 7 0 0 0-.1-1.025l.985-.17q.1.58.116 1.17zm-.131 1.538q.05-.254.081-.51l.993.123a8 8 0 0 1-.23 1.155l-.964-.267q.069-.247.12-.501m-.952 2.379q.276-.436.486-.908l.914.405q-.24.54-.555 1.038zm-.964 1.205q.183-.183.35-.378l.758.653a8 8 0 0 1-.401.432z"/>
-                                    <path d="M8 1a7 7 0 1 0 4.95 11.95l.707.707A8.001 8.001 0 1 1 8 0z"/>
-                                    <path d="M7.5 3a.5.5 0 0 1 .5.5v5.21l3.248 1.856a.5.5 0 0 1-.496.868l-3.5-2A.5.5 0 0 1 7 9V3.5a.5.5 0 0 1 .5-.5"/>
-                                </svg>
-                            {{else}}
-                                {{.Definition.Distance}} {{.Definition.Style | Title}}
+                                <a href="/times/records/{{.RecordSet.ID}}/history/{{.Definition.ID}}/" title="History" aria-label="History">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="1.2em" height="1.2em" fill="currentColor" class="bi bi-clock-history" viewBox="0 0 16 16">
+                                        <path d="M8.515 1.019A7 7 0 0 0 8 1V0a8 8 0 0 1 .589.022zm2.004.45a7 7 0 0 0-.985-.299l.219-.976q.576.129 1.126.342zm1.37.71a7 7 0 0 0-.439-.27l.493-.87a8 8 0 0 1 .979.654l-.615.789a7 7 0 0 0-.418-.302zm1.834 1.79a7 7 0 0 0-.653-.796l.724-.69q.406.429.747.91zm.744 1.352a7 7 0 0 0-.214-.468l.893-.45a8 8 0 0 1 .45 1.088l-.95.313a7 7 0 0 0-.179-.483m.53 2.507a7 7 0 0 0-.1-1.025l.985-.17q.1.58.116 1.17zm-.131 1.538q.05-.254.081-.51l.993.123a8 8 0 0 1-.23 1.155l-.964-.267q.069-.247.12-.501m-.952 2.379q.276-.436.486-.908l.914.405q-.24.54-.555 1.038zm-.964 1.205q.183-.183.35-.378l.758.653a8 8 0 0 1-.401.432z"/>
+                                        <path d="M8 1a7 7 0 1 0 4.95 11.95l.707.707A8.001 8.001 0 1 1 8 0z"/>
+                                        <path d="M7.5 3a.5.5 0 0 1 .5.5v5.21l3.248 1.856a.5.5 0 0 1-.496.868l-3.5-2A.5.5 0 0 1 7 9V3.5a.5.5 0 0 1 .5-.5"/>
+                                    </svg>
+                                </a>
                             {{end}}
                         </td>
                         <td>{{.Time | FormatMilliseconds}}</td>
                         <td>{{.AllHolders}}</td>
                         <td>{{if .Month}}{{.MonthName}}-{{end}}{{if .Year}}{{.Year}}{{end}}</td>
+                    </tr>
+                {{else}}
+                    <tr>
+                        <td colspan="4">No records available</td>
                     </tr>
                 {{end}}
             </tbody>
@@ -113,6 +129,277 @@
         </svg>
         Back
     </a>
+
+    <div class="modal fade" id="recordDialog" tabindex="-1" aria-labelledby="recordDialogLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="record-form" class="modal-content" method="post" action="/admin/records/{{.RecordSet.ID}}/">
+                <input type="hidden" id="recordDefinition" name="definition">
+                <div class="modal-header">
+                    <h1 class="modal-title fs-5" id="recordDialogLabel">Record</h1>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="recordSet">Record Set</label>
+                            <input type="text" readonly class="form-control-plaintext" id="recordSet" value="{{.RecordSet.Title}}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="recordEvent">Event</label>
+                            <input type="text" readonly class="form-control-plaintext" id="recordEvent" value="">
+                            <select class="form-select" id="recordEventOptions" aria-label="Event" required hidden disabled></select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="recordAgeRange">Age</label>
+                            <input type="text" readonly class="form-control-plaintext" id="recordAgeRange" value="">
+                            <select class="form-select" id="recordAgeOptions" aria-label="Age" required hidden disabled></select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="recordGender">Gender</label>
+                            <input type="text" readonly class="form-control-plaintext" id="recordGender" value="{{.Gender | Title}}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="recordCourse">Course</label>
+                            <input type="text" readonly class="form-control-plaintext" id="recordCourse" value="{{if eq .Course "SHORT"}}Short (25m){{else}}Long (50m){{end}}">
+                        </div>
+                        <div class="col-md-6 mb-3 position-relative">
+                            <label for="recordHolder">Holder</label>
+                            <input type="text" class="form-control" id="recordHolder" name="holder" maxlength="200" required autocomplete="off" data-gender="{{.Gender}}">
+                            <input type="hidden" id="recordSwimmer" name="swimmer">
+                            <div id="recordHolderOptions" class="list-group position-absolute start-0 end-0 mx-2 shadow overflow-auto" style="z-index: 1; max-height: 250px;" hidden></div>
+                            <small id="recordHolderStatus" class="text-body-secondary" aria-live="polite"></small>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col">
+                            <label for="recordMinute">Minutes</label>
+                            <input type="number" class="form-control" id="recordMinute" name="minute" required min="0" max="59">
+                        </div>
+                        <div class="col">
+                            <label for="recordSecond">Seconds</label>
+                            <input type="number" class="form-control" id="recordSecond" name="second" required min="0" max="59">
+                        </div>
+                        <div class="col">
+                            <label for="recordHundredth">Hundredths</label>
+                            <input type="number" class="form-control" id="recordHundredth" name="hundredth" required min="0" max="99">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col">
+                            <label for="recordMonth">Month</label>
+                            <select class="form-select" id="recordMonth" name="month">
+                                <option value="">Select...</option>
+                                <option value="1">Jan</option>
+                                <option value="2">Feb</option>
+                                <option value="3">Mar</option>
+                                <option value="4">Apr</option>
+                                <option value="5">May</option>
+                                <option value="6">Jun</option>
+                                <option value="7">Jul</option>
+                                <option value="8">Aug</option>
+                                <option value="9">Sep</option>
+                                <option value="10">Oct</option>
+                                <option value="11">Nov</option>
+                                <option value="12">Dec</option>
+                            </select>
+                        </div>
+                        <div class="col">
+                            <label for="recordYear">Year</label>
+                            <input type="number" class="form-control" id="recordYear" name="year" min="1900">
+                        </div>
+                    </div>
+                    <div id="recordError" class="text-danger mt-3" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary" id="recordSave">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
 {{end}}
 
-{{define "scripts"}}{{end}}
+{{define "scripts"}}
+    <script type="text/javascript">
+        const holderField = document.getElementById('recordHolder');
+        const swimmerField = document.getElementById('recordSwimmer');
+        const holderOptions = document.getElementById('recordHolderOptions');
+        const holderStatus = document.getElementById('recordHolderStatus');
+        let holderSearchTimer;
+        let holderSearchId = 0;
+
+        // Links the record to a swimmer, or to none when the holder is only a typed name.
+        function setHolderSwimmer(swimmerId) {
+            clearTimeout(holderSearchTimer);
+            holderSearchId++; // Ignores the response of any search in progress.
+            swimmerField.value = swimmerId;
+            holderOptions.hidden = true;
+            holderStatus.textContent = swimmerId ? 'Existing swimmer' : 'Not linked to an existing swimmer';
+        }
+
+        function showHolderOptions(swimmers) {
+            holderOptions.replaceChildren(...swimmers.map(swimmer => {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.className = 'list-group-item list-group-item-action';
+                option.textContent = swimmer.name;
+
+                const details = [swimmer.birthYear, swimmer.team].filter(Boolean).join(', ');
+                if (details) {
+                    option.textContent += ` (${details})`;
+                }
+
+                option.addEventListener('click', () => {
+                    holderField.value = swimmer.name;
+                    setHolderSwimmer(swimmer.id);
+                    holderField.focus();
+                });
+                return option;
+            }));
+            holderOptions.hidden = swimmers.length === 0;
+        }
+
+        function searchHolder(name) {
+            const searchId = holderSearchId;
+            const params = new URLSearchParams({ name: name, gender: holderField.dataset.gender });
+            fetch('/api/admin/swimmers/?' + params)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(swimmers => {
+                    if (searchId === holderSearchId) {
+                        showHolderOptions(swimmers);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    if (searchId === holderSearchId) {
+                        holderStatus.textContent = 'Swimmers could not be searched.';
+                    }
+                });
+        }
+
+        holderField.addEventListener('input', () => {
+            setHolderSwimmer('');
+            const name = holderField.value.trim();
+            if (name.length >= 2) {
+                holderSearchTimer = setTimeout(() => searchHolder(name), 250);
+            }
+        });
+
+        // Closes the options when the focus moves elsewhere in the dialog.
+        holderField.parentElement.addEventListener('focusout', event => {
+            if (!holderField.parentElement.contains(event.relatedTarget)) {
+                holderOptions.hidden = true;
+            }
+        });
+
+        // Events and age groups of the selected gender and course that have no record yet.
+        const definitionsWithoutRecord = {{.DefinitionsWithoutRecord}};
+        const definitionField = document.getElementById('recordDefinition');
+        const eventOptions = document.getElementById('recordEventOptions');
+        const ageOptions = document.getElementById('recordAgeOptions');
+        let isFirstRecord = false;
+
+        function showDefinitionOptions() {
+            for (const [optionsId, fieldId] of [['recordEventOptions', 'recordEvent'], ['recordAgeOptions', 'recordAgeRange']]) {
+                document.getElementById(optionsId).hidden = !isFirstRecord;
+                document.getElementById(optionsId).disabled = !isFirstRecord;
+                document.getElementById(fieldId).hidden = isFirstRecord;
+            }
+            if (!isFirstRecord) {
+                return;
+            }
+
+            const ages = new Map(definitionsWithoutRecord.map(definition => [definition.ageValue, definition.ageRange]));
+            const selectedAge = document.getElementById('age').value;
+            ageOptions.replaceChildren();
+            createSelectOption(ageOptions, '', 'Select...', false);
+            ages.forEach((ageRange, ageValue) => createSelectOption(ageOptions, ageValue, ageRange, ageValue === selectedAge));
+            updateEventOptions();
+        }
+
+        function updateEventOptions() {
+            eventOptions.replaceChildren();
+            createSelectOption(eventOptions, '', 'Select...', false);
+            definitionsWithoutRecord
+                .filter(definition => definition.ageValue === ageOptions.value)
+                .forEach(definition => createSelectOption(eventOptions, definition.id, definition.event, false));
+            definitionField.value = '';
+        }
+
+        ageOptions.addEventListener('change', updateEventOptions);
+        eventOptions.addEventListener('change', () => {
+            definitionField.value = eventOptions.value;
+        });
+
+        // Shows the records of the age group that received its first record.
+        function showFirstRecord() {
+            const params = new URLSearchParams(new FormData(document.getElementById('filter-form')));
+            params.set('age', ageOptions.value);
+            location.search = params;
+        }
+
+        document.getElementById('recordDialog').addEventListener('show.bs.modal', event => {
+            const record = event.relatedTarget.dataset;
+            isFirstRecord = !record.definition;
+            const [minute, second, hundredth] = isFirstRecord ? [] : record.time.split(/[:.]/);
+            const values = {
+                recordDefinition: record.definition,
+                recordEvent: record.event,
+                recordAgeRange: record.ageRange,
+                recordHolder: record.holder,
+                recordMinute: minute,
+                recordSecond: second,
+                recordHundredth: hundredth,
+                recordMonth: record.month,
+                recordYear: record.year
+            };
+            for (const [id, value] of Object.entries(values)) {
+                document.getElementById(id).value = value ?? '';
+            }
+            setHolderSwimmer(record.swimmer ?? '');
+            showDefinitionOptions();
+            recordError.textContent = '';
+        });
+
+        // Avoids saving by accident when pressing Enter to search a swimmer.
+        holderField.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+            }
+        });
+
+        const recordError = document.getElementById('recordError');
+        const recordSave = document.getElementById('recordSave');
+        document.getElementById('record-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            recordError.textContent = '';
+            recordSave.disabled = true;
+
+            try {
+                const response = await fetch(event.target.action, {
+                    method: 'POST',
+                    body: new URLSearchParams(new FormData(event.target))
+                });
+                if (response.status === 201) {
+                    if (isFirstRecord) {
+                        showFirstRecord();
+                    } else {
+                        location.reload();
+                    }
+                    return;
+                }
+                // An expired session is redirected to the sign in page.
+                recordError.textContent = response.redirected ? 'Your session has expired. Please sign in again.' : await response.text();
+            } catch (error) {
+                console.error('Error:', error);
+                recordError.textContent = 'An unexpected error occurred.';
+            }
+            recordSave.disabled = false;
+        });
+    </script>
+{{end}}

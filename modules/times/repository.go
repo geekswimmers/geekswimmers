@@ -110,6 +110,49 @@ func findRecordsByDefinition(definition RecordDefinition, recordSet RecordSet, d
 	return records, nil
 }
 
+// FindDefinitionsWithoutRecord finds the definitions of a gender and course that have no record in the record set yet.
+func FindDefinitionsWithoutRecord(recordSet RecordSet, gender, course string, db storage.Database) ([]*RecordDefinition, error) {
+	stm := `select rd.id, rd.min_age, rd.max_age, rd.gender, rd.course, rd.style, rd.distance, ss.sequence
+			from record_definition rd
+				join swim_style ss on ss.stroke = rd.style
+			where rd.gender = $2
+				and rd.course = $3
+				and not exists (select 1 from record r where r.definition = rd.id and r.record_set = $1)
+			order by rd.max_age, rd.min_age, ss.sequence, rd.distance`
+	rows, err := db.Query(context.Background(), stm, recordSet.ID, gender, course)
+	if err != nil {
+		return nil, fmt.Errorf("FindDefinitionsWithoutRecord: %v", err)
+	}
+	defer rows.Close()
+
+	var definitions []*RecordDefinition
+	for rows.Next() {
+		definition := &RecordDefinition{}
+		err = rows.Scan(&definition.ID, &definition.MinAge, &definition.MaxAge, &definition.Gender, &definition.Course,
+			&definition.Style, &definition.Distance, &definition.Sequence)
+		if err != nil {
+			return nil, fmt.Errorf("FindDefinitionsWithoutRecord: %v", err)
+		}
+		definitions = append(definitions, definition)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("FindDefinitionsWithoutRecord: %v", err)
+	}
+
+	return definitions, nil
+}
+
+func insertRecord(record *Record, db storage.Database) error {
+	stm := `insert into record (record_set, definition, record_time, month, year, holder, swimmer)
+			values ($1, $2, $3, $4, $5, $6, nullif($7::integer, 0))`
+	_, err := db.Exec(context.Background(), stm, record.RecordSet.ID, record.Definition.ID, record.Time,
+		record.Month, record.Year, record.Holder, record.Swimmer.ID)
+	if err != nil {
+		return fmt.Errorf("insertRecord: %v", err)
+	}
+	return nil
+}
+
 func FindRecordsByExample(example RecordDefinition, db storage.Database) ([]*Record, error) {
 	stm := `select r.record_time, r.year, r.month, r.holder,
        			coalesce(s.first_name, ''), coalesce(s.last_name, ''),
@@ -172,7 +215,7 @@ func FindRecordsByRecordSet(recordSet RecordSet, example RecordDefinition, db st
 	if example.Age > 0 {
 		stm := `select r.id, r.record_time, r.year, r.month, coalesce(r.holder, ''), coalesce(r.swimmer, 0), coalesce(s.first_name, ''), coalesce(s.last_name, ''), 
        				coalesce(rs.source_title, 'None'), coalesce(rs.source_link, '#'),
-					rd.id, coalesce(rd.min_age, 0), coalesce(rd.max_age, 0), rd.style, rd.distance, ss.sequence
+					rd.id, rd.min_age, rd.max_age, rd.style, rd.distance, ss.sequence
 				from record r
 					join record_definition rd on rd.id = r.definition
 					join record_set rs on rs.id = r.record_set
@@ -192,7 +235,7 @@ func FindRecordsByRecordSet(recordSet RecordSet, example RecordDefinition, db st
 	} else {
 		stm := `select r.id, r.record_time, r.year, r.month, coalesce(r.holder, ''), coalesce(r.swimmer, 0), coalesce(s.first_name, ''), coalesce(s.last_name, ''),
        				coalesce(rs.source_title, 'None'), coalesce(rs.source_link, '#'),
-					rd.id, coalesce(rd.min_age, 0), coalesce(rd.max_age, 0), rd.style, rd.distance, ss.sequence
+					rd.id, rd.min_age, rd.max_age, rd.style, rd.distance, ss.sequence
 				from record r
 					join record_definition rd on rd.id = r.definition
 					join record_set rs on rs.id = r.record_set
