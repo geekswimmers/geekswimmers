@@ -9,6 +9,7 @@ import (
 	"geekswimmers/utils"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -312,7 +313,7 @@ func (sc *StandardsController) TimeStandardView(res http.ResponseWriter, req *ht
 func (sc *RecordsController) RecordsListView(res http.ResponseWriter, req *http.Request) {
 	ctx := modules.InitializeRequestContext(storage.NewSessionData(req), sc.BaseTemplateData)
 
-	recordSets, err := findRecordSets(sc.DB)
+	recordSets, err := FindRecordSets(sc.DB)
 	if err != nil {
 		log.Printf("times.%v", err)
 		http.Error(res, err.Error(), http.StatusInternalServerError)
@@ -331,71 +332,19 @@ func (rc *RecordsController) RecordsView(res http.ResponseWriter, req *http.Requ
 	ctx := modules.InitializeRequestContext(storage.NewSessionData(req), rc.BaseTemplateData)
 
 	recordSetId, _ := strconv.ParseInt(req.URL.Query().Get(":id"), 10, 64)
-	recordSet, err := findRecordSet(recordSetId, rc.DB)
+	recordSet, err := FindRecordSet(recordSetId, rc.DB)
 	if err != nil || recordSet == nil {
 		log.Printf("times.%v (%d)", err, recordSetId)
 		utils.ErrorHandler(res, req, ctx, http.StatusNotFound)
 		return
 	}
 
-	var ageRanges []*RecordDefinition
-	ageRanges, err = findRecordsAgeRanges(*recordSet, rc.DB)
-	if err != nil {
-		log.Printf("times.%v", err)
-	}
-
-	ageParam := req.URL.Query().Get("age")
-	age := int64(0)
-
-	// Deal with age groups
-	if ageParam != "All" {
-		// Checks whether the age is a single number
-		age, err = strconv.ParseInt(ageParam, 10, 64)
-		if err != nil && len(ageParam) > 0 {
-			// In case the age is not a single number
-			minMaxAge := strings.Split(ageParam, "-")
-			minAge, err := strconv.ParseInt(minMaxAge[0], 10, 64)
-			if err == nil {
-				age = minAge
-			} else {
-				maxAge, err := strconv.ParseInt(minMaxAge[1], 10, 64)
-				if err == nil {
-					age = maxAge
-				}
-			}
-		} else if len(ageParam) == 0 {
-			// In case the age is a single number
-			if ageRanges[0].MinAge != nil {
-				age = *ageRanges[0].MinAge
-			} else if ageRanges[0].MaxAge != nil {
-				age = *ageRanges[0].MaxAge
-			}
-		}
-	}
-
-	ctx["AgeRange"] = ageParam
-	ctx["AgeRanges"] = ageRanges
-
-	gender := req.URL.Query().Get("gender")
-	if gender == "" {
-		gender = swimming.GenderFemale
-	}
-	course := req.URL.Query().Get("course")
-	if course == "" {
-		course = swimming.DefaultCourse
-	}
-
-	definition := RecordDefinition{
-		Age:    age,
-		Gender: gender,
-		Course: course,
-	}
-	records, err := FindRecordsByRecordSet(*recordSet, definition, rc.DB)
+	err = LoadRecordsBrowser(ctx, recordSet, req.URL.Query(), rc.DB)
 	if err != nil {
 		log.Printf("times.%v", err)
 		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
 	}
-	groupedRecords := groupRecordsByDefinition(records)
 
 	recentRecords, err := findRecentRecords(*recordSet, rc.DB)
 	if err != nil {
@@ -406,12 +355,6 @@ func (rc *RecordsController) RecordsView(res http.ResponseWriter, req *http.Requ
 		log.Printf("times.%v", err)
 	}
 
-	ctx["Age"] = age
-	ctx["Gender"] = gender
-	ctx["Course"] = course
-	ctx["RecordSet"] = recordSet
-	ctx["RecordDefinition"] = definition
-	ctx["Records"] = groupedRecords
 	ctx["RecentRecords"] = recentRecords
 	ctx["TopRecordHolders"] = topRecordHolders
 
@@ -424,6 +367,74 @@ func (rc *RecordsController) RecordsView(res http.ResponseWriter, req *http.Requ
 	if err != nil {
 		log.Printf("times.RecordsView: %v", err)
 	}
+}
+
+// LoadRecordsBrowser adds to the context the records of a record set, filtered by the age, gender and course
+// query parameters, together with the values needed to render the filter.
+func LoadRecordsBrowser(ctx map[string]any, recordSet *RecordSet, query url.Values, db storage.Database) error {
+	ageRanges, err := findRecordsAgeRanges(*recordSet, db)
+	if err != nil {
+		log.Printf("times.%v", err)
+	}
+
+	ageParam := query.Get("age")
+	age := int64(0)
+
+	// Deal with age groups
+	if ageParam != "All" {
+		// Checks whether the age is a single number
+		age, err = strconv.ParseInt(ageParam, 10, 64)
+		if err != nil && len(ageParam) > 0 {
+			// In case the age is not a single number
+			minMaxAge := strings.Split(ageParam, "-")
+			minAge, err := strconv.ParseInt(minMaxAge[0], 10, 64)
+			if err == nil {
+				age = minAge
+			} else if len(minMaxAge) > 1 {
+				maxAge, err := strconv.ParseInt(minMaxAge[1], 10, 64)
+				if err == nil {
+					age = maxAge
+				}
+			}
+		} else if len(ageParam) == 0 && len(ageRanges) > 0 {
+			// In case the age is not informed, use the first age range
+			if ageRanges[0].MinAge != nil {
+				age = *ageRanges[0].MinAge
+			} else if ageRanges[0].MaxAge != nil {
+				age = *ageRanges[0].MaxAge
+			}
+		}
+	}
+
+	gender := query.Get("gender")
+	if gender == "" {
+		gender = swimming.GenderFemale
+	}
+	course := query.Get("course")
+	if course == "" {
+		course = swimming.DefaultCourse
+	}
+
+	definition := RecordDefinition{
+		Age:    age,
+		Gender: gender,
+		Course: course,
+	}
+	records, err := FindRecordsByRecordSet(*recordSet, definition, db)
+	if err != nil {
+		return fmt.Errorf("LoadRecordsBrowser.%v", err)
+	}
+
+	ctx["AgeRange"] = ageParam
+	ctx["AgeRanges"] = ageRanges
+	ctx["Age"] = age
+	ctx["Gender"] = gender
+	ctx["Course"] = course
+	ctx["RecordSet"] = recordSet
+	ctx["RecordDefinition"] = definition
+	ctx["Records"] = groupRecordsByDefinition(records)
+
+	return nil
 }
 
 func (rc *RecordsController) RecordHistoryView(res http.ResponseWriter, req *http.Request) {
@@ -479,7 +490,7 @@ func (rc *RecordsController) RecordSwimmerView(res http.ResponseWriter, req *htt
 	}
 
 	id, _ := strconv.ParseInt(req.URL.Query().Get(":id"), 10, 64)
-	recordSet, err := findRecordSet(id, rc.DB)
+	recordSet, err := FindRecordSet(id, rc.DB)
 	if err != nil || recordSet == nil {
 		log.Printf("times.RecordSwimmerView (%d): %v", id, err)
 		utils.ErrorHandler(res, req, ctx, http.StatusNotFound)

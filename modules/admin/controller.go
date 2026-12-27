@@ -50,6 +50,53 @@ func (ac *AdminController) StandardsView(res http.ResponseWriter, _ *http.Reques
 	}
 }
 
+func (ac *AdminController) RecordsListView(res http.ResponseWriter, _ *http.Request, sessionData *storage.SessionData) {
+	ctx := modules.InitializeRequestContext(sessionData, ac.BaseTemplateData)
+
+	recordSets, err := times.FindRecordSets(ac.DB)
+	if err != nil {
+		log.Printf("times.%v", err)
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	ctx["RecordSets"] = recordSets
+
+	html := utils.GetTemplate("admin", "admin-records-list")
+	err = html.Execute(res, ctx)
+	if err != nil {
+		log.Printf("admin.RecordsListView: %v", err)
+	}
+}
+
+func (ac *AdminController) RecordsView(res http.ResponseWriter, req *http.Request, sessionData *storage.SessionData) {
+	ctx := modules.InitializeRequestContext(sessionData, ac.BaseTemplateData)
+
+	id, _ := strconv.ParseInt(req.URL.Query().Get(":id"), 10, 64)
+	recordSet, err := times.FindRecordSet(id, ac.DB)
+	if err != nil || recordSet == nil {
+		log.Printf("times.%v (%d)", err, id)
+		utils.ErrorHandler(res, req, ctx, http.StatusNotFound)
+		return
+	}
+
+	err = times.LoadRecordsBrowser(ctx, recordSet, req.URL.Query(), ac.DB)
+	if err != nil {
+		log.Printf("times.%v", err)
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	html := utils.GetTemplateWithFunctions("admin", "admin-records", template.FuncMap{
+		"Title":              utils.Title,
+		"FormatMilliseconds": utils.FormatMilliseconds,
+	})
+	err = html.Execute(res, ctx)
+	if err != nil {
+		log.Printf("admin.RecordsView: %v", err)
+	}
+}
+
 func (ac *AdminController) ServiceUpdatesView(res http.ResponseWriter, _ *http.Request, sessionData *storage.SessionData) {
 	ctx := modules.InitializeRequestContext(sessionData, ac.BaseTemplateData)
 

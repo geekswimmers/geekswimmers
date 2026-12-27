@@ -463,7 +463,7 @@ func findRecordsAgeRanges(recordSet RecordSet, db storage.Database) ([]*RecordDe
 	return definitions, nil
 }
 
-func findRecordSets(db storage.Database) ([]*RecordSet, error) {
+func FindRecordSets(db storage.Database) ([]*RecordSet, error) {
 	stm := `select rs.id, rs.jurisdiction, rs.title,
 	               j.world, j.country, j.province, j.region, j.city, j.team, j.meet
 			from record_set rs
@@ -471,7 +471,7 @@ func findRecordSets(db storage.Database) ([]*RecordSet, error) {
 			order by j.world, j.country, j.province, j.region, j.city, j.team, j.meet`
 	rows, err := db.Query(context.Background(), stm)
 	if err != nil {
-		return nil, fmt.Errorf("findRecordSets: %v", err)
+		return nil, fmt.Errorf("FindRecordSets: %v", err)
 	}
 	defer rows.Close()
 
@@ -482,7 +482,7 @@ func findRecordSets(db storage.Database) ([]*RecordSet, error) {
 			&recordSet.Jurisdiction.Country, &recordSet.Jurisdiction.Province, &recordSet.Jurisdiction.Region,
 			&recordSet.Jurisdiction.City, &recordSet.Jurisdiction.Team, &recordSet.Jurisdiction.Meet)
 		if err != nil && err.Error() != storage.ErrNoRows {
-			return nil, fmt.Errorf("findRecordSets: %v", err)
+			return nil, fmt.Errorf("FindRecordSets: %v", err)
 		}
 
 		recordSet.Jurisdiction.Title = recordSet.Jurisdiction.GetTitle()
@@ -493,7 +493,7 @@ func findRecordSets(db storage.Database) ([]*RecordSet, error) {
 	return recordSets, nil
 }
 
-func findRecordSet(id int64, db storage.Database) (*RecordSet, error) {
+func FindRecordSet(id int64, db storage.Database) (*RecordSet, error) {
 	stm := `select rs.id, rs.title, rs.jurisdiction, rs.source_title, rs.source_link, 
 	               j.world, j.country, j.province, j.region, j.city, j.team, j.meet
 			from record_set rs
@@ -506,7 +506,7 @@ func findRecordSet(id int64, db storage.Database) (*RecordSet, error) {
 		&recordSet.Source.Link, &recordSet.Jurisdiction.World, &recordSet.Jurisdiction.Country,
 		&recordSet.Jurisdiction.Province, &recordSet.Jurisdiction.Region, &recordSet.Jurisdiction.City,
 		&recordSet.Jurisdiction.Team, &recordSet.Jurisdiction.Meet); err != nil {
-		return nil, fmt.Errorf("findRecordSet: %v", err)
+		return nil, fmt.Errorf("FindRecordSet: %v", err)
 	}
 
 	recordSet.Jurisdiction.Title = recordSet.Jurisdiction.GetTitle()
