@@ -1244,29 +1244,6 @@ func (uc *Controller) addSwimmerToSession(swimmer *swimming.Swimmer, res http.Re
 	return nil
 }
 
-func (uc *Controller) SaveEmailSettings(res http.ResponseWriter, req *http.Request) {
-	err := req.ParseForm()
-	if err != nil {
-		log.Print(err)
-	}
-
-	email := storage.GetSessionEntryValue(req, "profile", "email")
-	user := FindUserAccountByEmail(email, uc.DB)
-
-	user.PromotionalMsg, err = strconv.ParseBool(req.PostForm.Get("notification_promo"))
-	if err != nil {
-		log.Printf("Error reading form value: %v", err)
-		http.Error(res, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	if err := updateUserAccount(user, uc.DB); err != nil {
-		log.Printf("Error updating user account: %v", err)
-		http.Error(res, err.Error(), http.StatusInternalServerError)
-		return
-	}
-}
-
 // GoogleSignIn handles Google One Tap authentication
 func (uc *Controller) GoogleSignIn(res http.ResponseWriter, req *http.Request) {
 	err := req.ParseForm()
