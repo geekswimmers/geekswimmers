@@ -76,3 +76,24 @@ func TestCurrentRecord(t *testing.T) {
 		t.Errorf("expected the record 3, got %d", current.ID)
 	}
 }
+
+func TestSplitName(t *testing.T) {
+	testCases := []struct {
+		name      string
+		firstName string
+		lastName  string
+	}{
+		{"Ann Lee", "Ann", "Lee"},
+		{"  Ann   Lee ", "Ann", "Lee"},
+		{"Gabriela Soares Mendonca", "Gabriela", "Soares Mendonca"},
+		{"Ann", "Ann", ""},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			firstName, lastName := splitName(tc.name)
+			if firstName != tc.firstName || lastName != tc.lastName {
+				t.Errorf("expected %q and %q, got %q and %q", tc.firstName, tc.lastName, firstName, lastName)
+			}
+		})
+	}
+}

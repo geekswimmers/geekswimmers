@@ -234,7 +234,22 @@
             holderSearchId++; // Ignores the response of any search in progress.
             swimmerField.value = swimmerId;
             holderOptions.hidden = true;
-            holderStatus.textContent = swimmerId ? 'Existing swimmer' : 'Not linked to an existing swimmer';
+            updateHolderStatus();
+        }
+
+        // Tells which swimmer the record will be linked to.
+        function updateHolderStatus() {
+            const eventName = isFirstRecord ? eventOptions.selectedOptions[0]?.text ?? '' : document.getElementById('recordEvent').value;
+            const [firstName, ...lastName] = holderField.value.trim().split(/\s+/);
+            if (swimmerField.value) {
+                holderStatus.textContent = 'Existing swimmer';
+            } else if (eventName.includes('Relay')) {
+                holderStatus.textContent = 'Relays are not linked to a swimmer.';
+            } else if (lastName.length > 0) {
+                holderStatus.textContent = `If not found, a swimmer will be created with the first name "${firstName}" and the last name "${lastName.join(' ')}".`;
+            } else {
+                holderStatus.textContent = '';
+            }
         }
 
         function showHolderOptions(swimmers) {
@@ -334,6 +349,7 @@
         ageOptions.addEventListener('change', updateEventOptions);
         eventOptions.addEventListener('change', () => {
             definitionField.value = eventOptions.value;
+            updateHolderStatus();
         });
 
         // Shows the records of the age group that received its first record.
@@ -361,8 +377,8 @@
             for (const [id, value] of Object.entries(values)) {
                 document.getElementById(id).value = value ?? '';
             }
-            setHolderSwimmer(record.swimmer ?? '');
             showDefinitionOptions();
+            setHolderSwimmer(record.swimmer ?? '');
             recordError.textContent = '';
         });
 
