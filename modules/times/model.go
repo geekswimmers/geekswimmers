@@ -138,6 +138,10 @@ func (definition *RecordDefinition) AgeRangeValue() string {
 	return ageRange
 }
 
+func (definition *RecordDefinition) IsRelay() bool {
+	return strings.HasSuffix(definition.Style, "_RELAY")
+}
+
 type RecordSet struct {
 	ID           int64
 	Title        string

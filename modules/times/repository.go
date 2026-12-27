@@ -153,6 +153,22 @@ func insertRecord(record *Record, db storage.Database) error {
 	return nil
 }
 
+// insertRecordAndSwimmer adds the swimmer of the record and the record itself in a single statement, so one is never
+// saved without the other.
+func insertRecordAndSwimmer(record *Record, gender string, db storage.Database) error {
+	stm := `with new_swimmer as (
+				insert into swimmer (first_name, last_name, gender) values ($7, $8, $9) returning id
+			)
+			insert into record (record_set, definition, record_time, month, year, holder, swimmer)
+			select $1::integer, $2::integer, $3::integer, $4::integer, $5::integer, $6::varchar, id from new_swimmer`
+	_, err := db.Exec(context.Background(), stm, record.RecordSet.ID, record.Definition.ID, record.Time,
+		record.Month, record.Year, record.Holder, record.Swimmer.FirstName, record.Swimmer.LastName, gender)
+	if err != nil {
+		return fmt.Errorf("insertRecordAndSwimmer: %v", err)
+	}
+	return nil
+}
+
 func FindRecordsByExample(example RecordDefinition, db storage.Database) ([]*Record, error) {
 	stm := `select r.record_time, r.year, r.month, r.holder,
        			coalesce(s.first_name, ''), coalesce(s.last_name, ''),

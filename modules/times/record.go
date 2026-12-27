@@ -29,7 +29,8 @@ func invalidRecord(format string, args ...any) error {
 }
 
 // AddRecord validates the record and adds it to its record set. Existing records are never changed, so they become
-// the history of the definition. It returns a RecordValidationError when a business rule is violated.
+// the history of the definition. The holder is linked to a swimmer, which is created when it does not exist yet. Relays
+// have many swimmers, so their holder is only a name. It returns a RecordValidationError when a business rule is violated.
 func AddRecord(record *Record, db storage.Database) error {
 	recordSet, err := FindRecordSet(record.RecordSet.ID, db)
 	if err != nil {
@@ -51,6 +52,10 @@ func AddRecord(record *Record, db storage.Database) error {
 		if record.Holder == "" {
 			return invalidRecord("The selected swimmer was not found.")
 		}
+	} else if !definition.IsRelay() {
+		if err = linkSwimmerByName(record, definition.Gender, db); err != nil {
+			return err
+		}
 	}
 
 	existing, err := findRecordsByDefinition(*definition, *recordSet, db)
@@ -62,10 +67,41 @@ func AddRecord(record *Record, db storage.Database) error {
 		return err
 	}
 
-	if err = insertRecord(record, db); err != nil {
+	if record.Swimmer.ID > 0 || definition.IsRelay() {
+		err = insertRecord(record, db)
+	} else {
+		record.Swimmer.FirstName, record.Swimmer.LastName = splitName(record.Holder)
+		if record.Swimmer.LastName == "" {
+			return invalidRecord("The holder must have a first and a last name.")
+		}
+		err = insertRecordAndSwimmer(record, definition.Gender, db)
+	}
+	if err != nil {
 		return fmt.Errorf("AddRecord.%w", err)
 	}
 	return nil
+}
+
+// linkSwimmerByName links the record to the existing swimmer with the name of the holder, if there is one.
+func linkSwimmerByName(record *Record, gender string, db storage.Database) error {
+	swimmers, err := swimming.FindSwimmersByFullName(normalizeName(record.Holder), gender, db)
+	if err != nil {
+		return fmt.Errorf("linkSwimmerByName.%w", err)
+	}
+	if len(swimmers) > 1 {
+		return invalidRecord("There is more than one swimmer named %s. Please select one from the list.", record.Holder)
+	}
+	if len(swimmers) == 1 {
+		record.Swimmer = swimmers[0]
+		record.Holder = record.HolderName()
+	}
+	return nil
+}
+
+// splitName considers the first word as the first name and the others as the last name.
+func splitName(name string) (string, string) {
+	firstName, lastName, _ := strings.Cut(normalizeName(name), " ")
+	return firstName, lastName
 }
 
 // validateNewRecord checks a new record against the existing ones of the same record set and definition.

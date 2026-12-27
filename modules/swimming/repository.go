@@ -321,6 +321,35 @@ func SearchSwimmersByName(name, gender string, limit int64, db storage.Database)
 	return swimmers, nil
 }
 
+// FindSwimmersByFullName finds the swimmers of a gender whose full name is the informed one, ignoring the case.
+func FindSwimmersByFullName(fullName, gender string, db storage.Database) ([]*Swimmer, error) {
+	stm := `select s.id, s.first_name, s.last_name
+			from swimmer s
+			where lower(trim(s.first_name) || ' ' || trim(s.last_name)) = lower($1)
+				and s.gender = $2
+			order by s.id`
+	rows, err := db.Query(context.Background(), stm, fullName, gender)
+	if err != nil {
+		return nil, fmt.Errorf("FindSwimmersByFullName: %v", err)
+	}
+	defer rows.Close()
+
+	var swimmers []*Swimmer
+	for rows.Next() {
+		swimmer := &Swimmer{}
+		err = rows.Scan(&swimmer.ID, &swimmer.FirstName, &swimmer.LastName)
+		if err != nil {
+			return nil, fmt.Errorf("FindSwimmersByFullName: %v", err)
+		}
+		swimmers = append(swimmers, swimmer)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("FindSwimmersByFullName: %v", err)
+	}
+
+	return swimmers, nil
+}
+
 func FindSwimmer(swimmerId int64, db storage.Database) (*Swimmer, error) {
 	stm := `select s.first_name, s.last_name
 			from swimmer s
