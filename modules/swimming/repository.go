@@ -289,6 +289,38 @@ func FindSwimEventByStrokeAndDistance(stroke string, distance int64, db storage.
 	return event, nil
 }
 
+// SearchSwimmersByName finds the swimmers whose full name contains the informed name. Swimmers without a gender
+// are also returned because the ones created from records may not have it.
+func SearchSwimmersByName(name, gender string, limit int64, db storage.Database) ([]*Swimmer, error) {
+	stm := `select s.id, s.first_name, s.last_name, s.birth_date, coalesce(t.acronym, '')
+			from swimmer s
+				left join team t on t.id = s.team
+			where strpos(lower(s.first_name || ' ' || s.last_name), lower($1)) > 0
+				and (s.gender = $2 or s.gender is null)
+			order by s.first_name, s.last_name, s.id
+			limit $3`
+	rows, err := db.Query(context.Background(), stm, name, gender, limit)
+	if err != nil {
+		return nil, fmt.Errorf("SearchSwimmersByName: %v", err)
+	}
+	defer rows.Close()
+
+	var swimmers []*Swimmer
+	for rows.Next() {
+		swimmer := &Swimmer{Team: &Team{}}
+		err = rows.Scan(&swimmer.ID, &swimmer.FirstName, &swimmer.LastName, &swimmer.BirthDate, &swimmer.Team.Acronym)
+		if err != nil {
+			return nil, fmt.Errorf("SearchSwimmersByName: %v", err)
+		}
+		swimmers = append(swimmers, swimmer)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("SearchSwimmersByName: %v", err)
+	}
+
+	return swimmers, nil
+}
+
 func FindSwimmer(swimmerId int64, db storage.Database) (*Swimmer, error) {
 	stm := `select s.first_name, s.last_name
 			from swimmer s

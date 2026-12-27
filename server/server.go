@@ -132,6 +132,7 @@ func (s *Server) Routes(btc utils.BaseTemplateData) {
 	s.Router.Get("/admin/meets/:id/", s.handleAdminAuthRequest(adminController.MeetView))
 	s.Router.Get("/admin/meets/", s.handleAdminAuthRequest(adminController.MeetsView))
 	s.Router.Get("/admin/records/:id/", s.handleAdminAuthRequest(adminController.RecordsView))
+	s.Router.Post("/admin/records/:id/", s.handleAdminAuthRequest(adminController.RecordForm))
 	s.Router.Get("/admin/records/", s.handleAdminAuthRequest(adminController.RecordsListView))
 	s.Router.Get("/admin/standards/:id/", s.handleAdminAuthRequest(adminController.TimeStandardFormView))
 	s.Router.Post("/admin/standards/:id/", s.handleAdminAuthRequest(adminController.TimeStandardForm))
@@ -184,6 +185,7 @@ func (s *Server) Routes(btc utils.BaseTemplateData) {
 	s.Router.Get("/static/", http.StripPrefix("/static", http.FileServer(http.Dir("./web/static"))))
 
 	// BFF API
+	s.Router.Get("/api/admin/swimmers/", s.handleAdminAuthRequest(adminController.SwimmersResource))
 	s.Router.Get("/api/teams/", s.handleRequest(swimmingController.TeamResource))
 	s.Router.Get("/api/swimmers/:id/events/", s.handleRequest(userController.EventsResource))
 	s.Router.Get("/api/swimmers/:id/times/best/", s.handleAuthApiRequest(userController.BestTimesPartial))

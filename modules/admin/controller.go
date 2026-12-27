@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"geekswimmers/modules"
 	"geekswimmers/modules/content"
+	"geekswimmers/modules/swimming"
 	"geekswimmers/modules/times"
 	"geekswimmers/storage"
 	"geekswimmers/utils"
@@ -87,6 +88,25 @@ func (ac *AdminController) RecordsView(res http.ResponseWriter, req *http.Reques
 		return
 	}
 
+	definition := ctx["RecordDefinition"].(times.RecordDefinition)
+	missing, err := times.FindDefinitionsWithoutRecord(*recordSet, definition.Gender, definition.Course, ac.DB)
+	if err != nil {
+		log.Printf("times.%v", err)
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	definitionOptions := make([]definitionOption, 0, len(missing))
+	for _, definition := range missing {
+		definitionOptions = append(definitionOptions, definitionOption{
+			ID:       definition.ID,
+			Event:    fmt.Sprintf("%d %s", definition.Distance, utils.Title(definition.Style)),
+			AgeRange: definition.AgeRange(),
+			AgeValue: definition.AgeRangeValue(),
+		})
+	}
+	ctx["DefinitionsWithoutRecord"] = definitionOptions
+
 	html := utils.GetTemplateWithFunctions("admin", "admin-records", template.FuncMap{
 		"Title":              utils.Title,
 		"FormatMilliseconds": utils.FormatMilliseconds,
@@ -95,6 +115,85 @@ func (ac *AdminController) RecordsView(res http.ResponseWriter, req *http.Reques
 	if err != nil {
 		log.Printf("admin.RecordsView: %v", err)
 	}
+}
+
+// RecordForm adds a new record. It responds with a plain text message when the record is not valid.
+func (ac *AdminController) RecordForm(res http.ResponseWriter, req *http.Request, _ *storage.SessionData) {
+	record, err := parseRecordForm(req)
+	if err != nil {
+		http.Error(res, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	err = times.AddRecord(record, ac.DB)
+	if validationError, ok := times.IsRecordValidationError(err); ok {
+		http.Error(res, validationError.Message, http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		log.Printf("admin.RecordForm: %v", err)
+		http.Error(res, "The record could not be saved.", http.StatusInternalServerError)
+		return
+	}
+
+	res.WriteHeader(http.StatusCreated)
+}
+
+func parseRecordForm(req *http.Request) (*times.Record, error) {
+	number := func(field, label string, max int64) (int64, error) {
+		value, err := strconv.ParseInt(strings.TrimSpace(req.PostFormValue(field)), 10, 64)
+		if err != nil || value < 0 || value > max {
+			return 0, &times.RecordValidationError{Message: fmt.Sprintf("The %s must be a number between 0 and %d.", label, max)}
+		}
+		return value, nil
+	}
+	optionalNumber := func(field, label string, max int64) (*int64, error) {
+		if strings.TrimSpace(req.PostFormValue(field)) == "" {
+			return nil, nil
+		}
+		value, err := number(field, label, max)
+		return &value, err
+	}
+
+	recordSetID, _ := strconv.ParseInt(req.URL.Query().Get(":id"), 10, 64)
+	definitionID, _ := strconv.ParseInt(req.PostFormValue("definition"), 10, 64)
+	record := &times.Record{
+		RecordSet:  times.RecordSet{ID: recordSetID},
+		Definition: times.RecordDefinition{ID: definitionID},
+		Holder:     strings.Join(strings.Fields(req.PostFormValue("holder")), " "),
+		Swimmer:    &swimming.Swimmer{},
+	}
+
+	if swimmer := req.PostFormValue("swimmer"); swimmer != "" {
+		swimmerID, err := strconv.ParseInt(swimmer, 10, 64)
+		if err != nil || swimmerID <= 0 {
+			return nil, &times.RecordValidationError{Message: "The selected swimmer is invalid."}
+		}
+		record.Swimmer.ID = swimmerID
+	}
+
+	minute, err := number("minute", "minutes", 59)
+	if err != nil {
+		return nil, err
+	}
+	second, err := number("second", "seconds", 59)
+	if err != nil {
+		return nil, err
+	}
+	hundredth, err := number("hundredth", "hundredths", 99)
+	if err != nil {
+		return nil, err
+	}
+	record.Time = utils.ToMilliseconds(int(minute), int(second), int(hundredth))
+
+	if record.Month, err = optionalNumber("month", "month", 12); err != nil {
+		return nil, err
+	}
+	if record.Year, err = optionalNumber("year", "year", 9999); err != nil {
+		return nil, err
+	}
+
+	return record, nil
 }
 
 func (ac *AdminController) ServiceUpdatesView(res http.ResponseWriter, _ *http.Request, sessionData *storage.SessionData) {
