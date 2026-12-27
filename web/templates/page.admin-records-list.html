@@ -1,0 +1,37 @@
+{{template "admin-layout" .}}
+
+{{define "title"}}Admin Console{{end}}
+
+{{define "breadcrumb"}}
+    <li class="breadcrumb-item active" aria-current="page">Admin Console</li>
+{{end}}
+
+{{define "content"}}
+    <h1>Records</h1>
+
+    <br>
+    <div class="card">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">Records</th>
+                    <th scope="col">Location</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .RecordSets}}
+                <tr>
+                    <td><a href="/admin/records/{{.ID}}/">{{.Title}}</a></td>
+                    <td>{{.Jurisdiction.SubTitle}}</td>
+                </tr>
+                {{else}}
+                    <tr>
+                        <td colspan="2">No records available</td>
+                    </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+{{end}}
+
+{{define "scripts"}}{{end}}
