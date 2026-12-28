@@ -1,5 +1,12 @@
-const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
-const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
+function initializeTooltips() {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]')
+        .forEach(element => bootstrap.Tooltip.getOrCreateInstance(element));
+}
+
+initializeTooltips();
+// Content added by HTMX also needs its tooltips initialized.
+document.addEventListener('htmx:load', initializeTooltips);
+document.addEventListener('htmx:historyRestore', initializeTooltips);
 
 function updateEventsByCourse(swimmerId) {
     const course = document.getElementsByName('course');

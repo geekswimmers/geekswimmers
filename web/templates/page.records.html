@@ -96,14 +96,17 @@
         </div>
     </div>
 
-    <div class="card">
+    <!-- The filter is replaced together with the list to remain consistent when navigating through the browser history. -->
+    <div class="card" id="records" hx-history-elt>
         <div class="card-header">
-            <form id="filter-form" method="get" action="/times/records/{{.RecordSet.ID}}/">
+            <form id="filter-form" method="get" action="/times/records/{{.RecordSet.ID}}/"
+                hx-get="/times/records/{{.RecordSet.ID}}/" hx-trigger="change" hx-target="#records" hx-select="#records"
+                hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
                 <div class="row">
                     <div class="col-md-4">
                         <div class="mb-3">
                             <label for="age">Age</label>
-                            <select id="age" name="age" class="form-select" onchange="document.getElementById('filter-form').submit();" required>
+                            <select id="age" name="age" class="form-select" required>
                                 {{range .AgeRanges}}
                                     <option value="{{.AgeRangeValue}}" {{if eq $.AgeRange .AgeRangeValue}}selected{{end}}>{{.AgeRange}}</option>
                                 {{end}}
@@ -121,11 +124,11 @@
                             </a>
                             <br>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="FEMALE"  onchange="document.getElementById('filter-form').submit();" required{{if eq $.Gender "FEMALE"}} checked{{end}}>
+                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="FEMALE"  required{{if eq $.Gender "FEMALE"}} checked{{end}}>
                                 <label class="form-check-label" style="font-weight: normal;" for="genderFemale">Female</label>
                             </div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="MALE"  onchange="document.getElementById('filter-form').submit();" required{{if eq $.Gender "MALE"}} checked{{end}}>
+                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="MALE"  required{{if eq $.Gender "MALE"}} checked{{end}}>
                                 <label class="form-check-label" style="font-weight: normal;" for="genderMale">Male</label>
                             </div>
                         </div>
@@ -135,11 +138,11 @@
                         <div class="mb-3">
                             <label>Course</label><br>
                             <div class="form-check form-check-inline" style="padding-top: 8px;">
-                                <input class="form-check-input" type="radio" name="course" id="shortCourse" value="SHORT" onchange="document.getElementById('filter-form').submit();" required{{if eq $.Course "SHORT"}} checked{{end}}>
+                                <input class="form-check-input" type="radio" name="course" id="shortCourse" value="SHORT" required{{if eq $.Course "SHORT"}} checked{{end}}>
                                 <label class="form-check-label" style="font-weight: normal;" for="shortCourse">Short (25m)</label>
                             </div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="course" id="longCourse" value="LONG"  onchange="document.getElementById('filter-form').submit();" required{{if eq $.Course "LONG"}} checked{{end}}>
+                                <input class="form-check-input" type="radio" name="course" id="longCourse" value="LONG"  required{{if eq $.Course "LONG"}} checked{{end}}>
                                 <label class="form-check-label" style="font-weight: normal;" for="longCourse">Long (50m)</label>
                             </div>
                         </div>
